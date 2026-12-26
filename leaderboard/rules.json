@@ -1,0 +1,31 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "scores": {
+      ".read": "query.orderByChild == 's' && query.limitToLast <= 20",
+      ".indexOn": [
+        "s"
+      ],
+      "$id": {
+        ".write": "!data.exists() && newData.exists() && $id.matches(/^-[A-Za-z0-9_-]+$/)",
+        ".validate": "newData.hasChildren(['n', 's', 't', 'at'])",
+        "n": {
+          ".validate": "newData.isString() && newData.val().matches(/^[A-Z]+$/) && newData.val().length <= 9 && !newData.val().matches(/(F+U+C+K+|F+C+K+|S+H+I+T+|C+U+N+T+|B+I+T+C+H+|N+I+G+G+|F+A+G+G+|P+U+S+S+Y+|P+E+N+I+S+|V+A+G+I+N+A+|W+H+O+R+E+|S+L+U+T+|R+A+P+I+S+T+|H+I+T+L+E+R+|N+A+Z+I+|R+E+T+A+R+D+|P+O+R+N+|D+I+L+D+O+|J+I+Z+Z+|W+A+N+K+|T+W+A+T+|B+O+O+B+|K+I+K+E+|T+R+A+N+N+Y+|D+I+C+K+H+E+A+D+)/) && !newData.val().matches(/^(A+S+S+|A+S+S+E+S+|A+R+S+E+|T+I+T+S*|C+O+C+K+S*|D+I+C+K+S*|C+U+M+|S+E+X+Y*|F+A+G+S*|K+K+K+|F+U+K+U*|H+O+E+S*|R+A+P+E+R*|C+O+O+N+S*|S+P+I+C+S*|A+N+U+S+|P+E+D+O+S*)$/)"
+        },
+        "s": {
+          ".validate": "newData.isNumber() && newData.val() > 0 && newData.val() % 1 === 0 && newData.val() <= newData.parent().child('t').val() * 90 + 600"
+        },
+        "t": {
+          ".validate": "newData.isNumber() && newData.val() >= 5 && newData.val() % 1 === 0 && newData.val() <= 7200"
+        },
+        "at": {
+          ".validate": "newData.val() === now"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    }
+  }
+}

@@ -69,7 +69,7 @@
   </section>
 
   <section id="scores" class="screen dim">
-    <div class="sheet"><h2>Top dogs</h2><ol id="table"></ol></div>
+    <div class="sheet"><div class="top"><h2>Top dogs</h2><div id="tabs" role="group" aria-label="Whose scores" hidden><button id="tabAll" type="button">Everyone</button><button id="tabMine" type="button">This device</button></div></div><ol id="table"></ol><p id="boardNote" aria-live="polite"></p></div>
     <button id="scoresOk" class="btn green" type="button">Back</button>
   </section>
 
@@ -94,6 +94,7 @@
     <h2>New high score! Sign your name</h2>
     <div id="slots" aria-live="polite"></div>
     <div id="keys"></div>
+    <p id="entryNote" aria-live="assertive"></p>
   </section>
 
   <button id="soundBtn" class="round sound" type="button" aria-label="Sound on"><svg viewBox="0 0 60 60" aria-hidden="true"><path class="spk" d="M12 24 H22 L36 11 V49 L22 36 H12Z"/><path class="on" d="M42 22 Q49 30 42 38 M47 15 Q59 30 47 45"/><path class="off" d="M43 22 L56 38 M56 22 L43 38"/></svg></button>
@@ -110,6 +111,8 @@
 <script src="js/intro.js"></script>
 <script src="js/sfx-map.js"></script>
 <script src="js/audio.js"></script>
+<script src="js/config.js"></script>
+<script src="js/online.js"></script>
 <script src="js/game.js"></script>
 </body>
 </html>

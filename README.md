@@ -15,7 +15,7 @@ An endless cartoon boss fight for phones held sideways. Triple T is a small wood
 - When Sebastian picks a spot, a ring on the ground turns red. Get out of it.
 - Hydrants and hurdles block the way, so jump over them. Tennis balls, frisbees, sprinklers and dog mess trip you up. Bat a ball or frisbee away for 25 points.
 - Bonk a dog to stop it, score points and fill the heart meter. At 100% you get a heart back.
-- High scores are saved on the device you play on. They are not shared between players.
+- High scores are saved on the device you play on. With the shared leaderboard set up, there is also a top ten for everyone.
 
 ## Put it online with GitHub Pages
 
@@ -24,6 +24,16 @@ An endless cartoon boss fight for phones held sideways. Triple T is a small wood
 3. After a minute or so the page shows your link.
 
 There is nothing to install or build. To play on your own computer, run `python3 -m http.server` in this folder and open http://localhost:8000.
+
+## The shared leaderboard
+
+It uses a free [Firebase](https://console.firebase.google.com) Realtime Database.
+
+1. Create a Firebase project, then a Realtime Database in **locked mode**.
+2. Open its **Rules** tab, replace everything with the contents of `leaderboard/rules.json`, and press **Publish**.
+3. Copy the database's web address from the **Data** tab into `js/config.js`.
+
+The rules let anyone add a believable score and read the top ten. Nobody can change or delete one, except you: to remove a score, hover over it in the **Data** tab and press the delete button. `test/leaderboard.js` checks all this. To switch the leaderboard off, empty the address in `js/config.js`.
 
 ## Change how it plays
 
@@ -38,6 +48,7 @@ Every number that matters (running speed, how much warning a bite gives, how oft
 | `js/render.js`, `js/scene.js` | Drawing the park, the warnings and the effects |
 | `js/art-*.js`, `js/ink.js` | The characters and the hand-inked look |
 | `js/intro.js` | The short film before each round |
+| `js/online.js`, `js/config.js` | The shared leaderboard |
 | `js/audio.js`, `audio/` | Music and sound effects |
 | `tools/make_audio.py` | Rebuilds the music and sounds |
 

@@ -39,9 +39,9 @@
   const tap = (id, fn) => { $(id).onclick = () => { A.unlock(); A.play('click'); fn(); }; };
   tap('rulesBtn', () => { show('rules'); drawRules(); });
   tap('rulesOk', () => { const first = !seen; seen = true; store.set('rules', true); home(false); if (first) { $('startBtn').classList.add('new'); A.play('woof3', { delay: 0.15 }); A.play('woof1', { delay: 0.4 }); } });
-  tap('scoresBtn', () => { fillTable(-1); $('scoresOk').onclick = () => { A.play('click'); home(false); }; show('scores'); });
+  tap('scoresBtn', () => { mine = -1; mineKey = null; openScores(Online.on, () => home(false)); }); tap('tabAll', () => tab(true)); tap('tabMine', () => tab(false));
   tap('startBtn', () => wipe(start, { x: world.p.x, y: GROUND - 90 })); tap('againBtn', () => wipe(start)); tap('overHome', () => wipe(() => home(true)));
-  tap('overScores', () => { fillTable(mine); $('scoresOk').onclick = () => { A.play('click'); show('over'); }; show('scores'); });
+  tap('overScores', () => openScores(Online.on, () => show('over')));
   tap('pauseBtn', pause); tap('skipBtn', fight); tap('resumeBtn', resume); tap('quitBtn', () => wipe(() => home(true)));
   const soundUi = () => { document.querySelectorAll('.sound').forEach((b) => b.classList.toggle('muted', A.muted)); $('soundBtn2').textContent = 'Sound: ' + (A.muted ? 'off' : 'on'); $('soundBtn').setAttribute('aria-label', 'Sound ' + (A.muted ? 'off' : 'on')); };
   for (const b of ['soundBtn', 'soundBtn2']) $(b).onclick = () => { A.unlock(); A.toggle(); soundUi(); A.play('click'); }; soundUi();
@@ -51,6 +51,7 @@
     view.bits = []; view.tox = view.haze = view.crack = view.quake = 0; view.banner = null; view.L.trees.forEach((q) => { q.st = 'up'; q.a = 0; }); view.title = 0; introT = 0; T3.Intro.begin(world, view); show('intro'); A.sick(false); A.music('boss', { restart: true }); A.muffle(false); A.level(1);
   }
   function fight() {
+    Online.load(); // so we know what it takes to get on the list
     T3.Intro.finish(view); world.reset(); world.p.x = world.s.x = (world.L + world.R) / 2; world.props = world.make(0); clearInput(); show('play'); acc = 0;
     view.warn('READY?', firstRun ? 'Watch his eyes' : 'Here he comes', 0, '#ffce54'); view.banner.life = 1.5; setTimeout(() => { if (state === 'play' && world.t < 4) { view.banner = null; view.say('GOOD LUCK, LOG!', W / 2, 250, 88, '#fff6d8', { edge: '#c8321f', life: 1.1 }); } }, 1500);
     firstRun = false;
@@ -61,10 +62,10 @@
 
   /* ---------------------------------------------------------------- game over and high scores */
   const HOUSE = [['SEBASTIAN', 1500, 90], ['PEANUT', 1000, 70], ['COOKIE', 700, 50], ['MAILMAN', 400, 30], ['SQUIRREL', 200, 15]].map(([n, s, t]) => ({ n, s, t }));
-  let mine = -1, pending = null, name = '';
+  const Online = T3.Online; let mine = -1, mineKey = null, everyone = false, pending = null, name = '';
   const board = () => { const b = store.get('scores', null); return Array.isArray(b) && b.length ? b : HOUSE.slice(); };
   const clock = (t) => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0'), fmt = (n) => Math.round(n).toLocaleString('en-US');
-  function fillTable(hi) { const b = board(); $('table').replaceChildren(...Array.from({ length: 10 }, (_, i) => { const r = b[i], li = document.createElement('li'); [i + 1, r ? r.n : '-', r ? fmt(r.s) : '', r ? clock(r.t) : ''].forEach((v, k) => { const e = document.createElement(k === 3 ? 'small' : 'span'); e.textContent = v; li.append(e); }); if (i === hi) li.className = 'me'; return li; })); }
+  function fillTable(b, hi) { $('table').replaceChildren(...Array.from({ length: 10 }, (_, i) => { const r = b[i], li = document.createElement('li'); [i + 1, r ? r.n : '-', r ? fmt(r.s) : '', r ? clock(r.t) : ''].forEach((v, k) => { const e = document.createElement(k === 3 ? 'small' : 'span'); e.textContent = v; li.append(e); }); if (i === hi) li.className = 'me'; return li; })); }
   const QUIPS = {
     sebastian: ['Mmm. Oaky, with a hint of splinter.', 'I only wanted a nibble. Of all of you.', 'Best stick I ever fetched.', 'You looked left. I bit right.'],
     cookie: ['I had fish for breakfast. And lunch.', 'Was it the tuna? It was the tuna.', 'I only wanted to say hi.', 'Toothbrush? I ate it.'],
@@ -73,12 +74,26 @@
   function gameOver() {
     const w = world, k = w.killer, b = board(), s = w.score; $('overTitle').textContent = { sebastian: 'Chomped!', cookie: 'Out cold from the smell!', peanut: 'Barked right out of the park!' }[k]; const q = QUIPS[k]; $('quip').textContent = '“' + q[(Math.random() * q.length) | 0] + '”';
     $('rScore').textContent = fmt(s); $('rTime').textContent = clock(w.t); $('rBonks').textContent = w.bonks.sebastian + w.bonks.cookie + w.bonks.peanut; portrait(k); mine = -1; const at = b.findIndex((r) => s > r.s), rank = at < 0 ? b.length : at; A.sick(false);
-    if (rank < 10 && s > 0) { pending = { s, t: w.t, rank }; name = store.get('name', ''); if (typeof name !== 'string') name = ''; slots(); show('entry'); A.play('win'); view.stars(W / 2, 300, 16, 520); } else { show('over'); }
+    if (s > 0 && (rank < 10 || Online.beats(s))) { pending = { s, t: w.t, rank }; $('entryNote').textContent = ''; name = store.get('name', ''); if (typeof name !== 'string') name = ''; slots(); show('entry'); A.play('win'); view.stars(W / 2, 300, 16, 520); } else { show('over'); }
   }
-  function saveName() { if (!pending || !name.trim()) return; const b = board(); b.splice(pending.rank, 0, { n: name.trim(), s: pending.s, t: Math.round(pending.t) }); store.set('scores', b.slice(0, 10)); store.set('name', name); mine = pending.rank; pending = null; fillTable(mine); $('scoresOk').onclick = () => { A.play('click'); show('over'); }; show('scores'); A.play('woof1'); A.play('woof3', { delay: 0.2 }); A.play('woof2', { delay: 0.4 }); }
+  // two lists: everyone's top ten (when the shared leaderboard is set up) and the ones on this device
+  function openScores(all, back) { $('tabs').hidden = !Online.on; $('scoresOk').onclick = () => { A.play('click'); back(); }; tab(all); show('scores'); }
+  function tab(all, note) {
+    everyone = all; $('tabAll').setAttribute('aria-pressed', all); $('tabMine').setAttribute('aria-pressed', !all); const say = (t) => { $('boardNote').textContent = t || ''; }, draw = () => fillTable(Online.top || [], (Online.top || []).findIndex((r) => r.key === mineKey));
+    if (!all) { fillTable(board(), mine); say(note); return; }
+    draw(); if (note) { say(note); return; } say(Online.top ? '' : 'Fetching the scores...');
+    Online.load().then((l) => { if (!everyone) return; draw(); say(!l ? "Can't reach the leaderboard right now. Try again in a moment." : l.length ? '' : 'Nobody is on here yet. Be the first!'); });
+  }
+  function saveName() {
+    if (!pending || !name.trim()) return; if (Online.on && Online.rude(name)) { $('entryNote').textContent = 'Everyone can see this list. Pick a friendlier name.'; A.play('clang', { gain: 0.5 }); return; }
+    const row = { n: name.trim(), s: pending.s, t: Math.round(pending.t) }, b = board(), world10 = Online.beats(row.s); mine = pending.rank < 10 ? pending.rank : -1; if (mine >= 0) { b.splice(mine, 0, row); store.set('scores', b.slice(0, 10)); } store.set('name', name); pending = null; mineKey = null;
+    openScores(false, () => show('over')); A.play('woof1'); A.play('woof3', { delay: 0.2 }); A.play('woof2', { delay: 0.4 });
+    if (!Online.on) return; if (Online.top && !world10) { tab(false, `You need more than ${fmt(Online.top[9].s)} to get on everyone's list.`); return; }
+    tab(true, 'Saving your score...'); Online.send(row).then(async (r) => { mineKey = r.key || null; if (r.is === 'ok') await Online.load(); if (state !== 'scores') return; const at = (Online.top || []).findIndex((q) => q.key === mineKey); tab(r.is === 'ok', r.is === 'later' ? "No internet. Your score is safe and will be sent next time you're online." : r.is === 'refused' ? "The leaderboard didn't take that one. It's saved on this device." : at === 0 ? 'You are the top dog in the whole world!' : at > 0 ? `You are number ${at + 1} in the world!` : ''); });
+  }
   const MAX = 9;
   function slots() { $('slots').replaceChildren(...Array.from({ length: MAX }, (_, i) => { const e = document.createElement('span'); e.textContent = name[i] || ''; if (i === Math.min(name.length, MAX - 1)) e.className = 'cur'; return e; })); $('keys').querySelector('.ok').disabled = !name.trim(); }
-  function key(k) { if (k === 'DEL') name = name.slice(0, -1); else if (k === 'OK') return saveName(); else if (name.length < MAX) name += k; A.play('key', { rate: 0.8 + name.length * 0.07 }); slots(); }
+  function key(k) { if (k === 'DEL') name = name.slice(0, -1); else if (k === 'OK') return saveName(); else if (name.length < MAX) name += k; $('entryNote').textContent = ''; A.play('key', { rate: 0.8 + name.length * 0.07 }); slots(); }
   [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'DEL', 'OK'].forEach((k) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = k; if (k.length > 1) b.className = k.toLowerCase(); b.onclick = () => key(k); $('keys').append(b); });
 
   /* ---------------------------------------------------------------- controls */
@@ -153,9 +168,9 @@
   function turnArt() { const k = $('turnArt'), c = k.getContext('2d'), f = 520 / W; c.save(); c.scale(f, f); c.drawImage(view.cv, 0, -20, W, 720); c.restore(); }
 
   /* ---------------------------------------------------------------- boot */
-  A.setup();
+  A.setup(); Online.load();
   const fonts = document.fonts ? Promise.race([Promise.all(['40px Ranchers', "700 40px 'Oleo Script'", '20px Boogaloo'].map((f) => document.fonts.load(f, 'TRIPLE at 1'))), new Promise((r) => setTimeout(r, 2500))]).catch(() => {}) : Promise.resolve();
   $('turn').classList.toggle('wide', innerWidth >= innerHeight);
   fonts.then(() => requestAnimationFrame(() => setTimeout(() => { fit(); view.iris = 1; view.title = 0; view.update(0.016, world); view.draw(world); turnArt(); built = true; turnText(innerHeight > innerWidth); }, 30)));
-  T3.debug = { get world() { return world; }, get state() { return state; }, view, start, home, inp, gameOver, show };
+  if (['localhost', '127.0.0.1'].includes(location.hostname)) T3.debug = { get world() { return world; }, get state() { return state; }, view, start, home, inp, gameOver, show };
 }
