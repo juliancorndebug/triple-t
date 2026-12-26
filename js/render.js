@@ -4,7 +4,7 @@
   const SEB_Y = 578, SIZE = 170 / 400;
 
   class View {
-    constructor(canvas) { this.cv = canvas; this.c = canvas.getContext('2d', { alpha: false }); this.bits = []; this.t = 0; this.shake = 0; this.quake = 0; this.tox = 0; this.haze = 0; this.crack = 0; this.yaw = 0; this.lx = 0; this.ly = 0; this.cheer = 0; this.cough = 0; this.coughT = 0; this.banner = null; this.iris = 1; this.irisTo = 1; this.beat = [0, 0, 0]; this.pop = 0; this.par = 0; this.helmet = 0; this.hud = false; this.title = 0; this.ins = { l: 0, r: 0, t: 0 }; }
+    constructor(canvas) { this.cv = canvas; this.c = canvas.getContext('2d', { alpha: false }); this.bits = []; this.t = 0; this.shake = 0; this.quake = 0; this.tox = 0; this.haze = 0; this.crack = 0; this.yaw = 0; this.lx = 0; this.ly = 0; this.cheer = 0; this.cough = 0; this.coughT = 0; this.banner = null; this.iris = 1; this.irisTo = 1; this.beat = [0, 0, 0]; this.pop = 0; this.par = 0; this.helmet = 0; this.hud = false; this.title = 0; this.ins = { l: 0, r: 0, t: 0 }; this.cam = this.act = null; this.pups = []; this.rise = this.shade = 0; this.seen = {}; }
     size(W, S, ins) {
       this.W = W; this.S = S; this.ins = ins; this.cv.width = Math.round(W * S); this.cv.height = Math.round(H * S);
       if (this.key !== W + '/' + S.toFixed(3)) { this.key = W + '/' + S.toFixed(3); this.L = T3.Scene.build(W, S, GROUND); if (!T3.scale || Math.abs(T3.scale / S - 1) > 0.12) T3.bakeAll(S); }
@@ -28,6 +28,10 @@
         case 'clang': this.shake = Math.max(this.shake, 5); this.stars(e.x, e.y, 5, 220); this.say('CLANG!', e.x, e.y - 50, 58, '#e8f0f2', { edge: '#5c6a70', life: 0.7 }); break;
         case 'hurt': this.shake = Math.max(this.shake, 15); this.beat[Math.max(0, e.hearts)] = 1; this.stars(e.x, e.y, 6, 260); break;
         case 'poison': for (let i = 0; i < 12; i++) this.add({ kind: 'puff', x: e.x, y: e.y, vx: (Math.random() - 0.5) * 520, vy: (Math.random() - 0.5) * 420, life: 0.6, s: 20 + Math.random() * 20, col: '#a5cc3c' }); this.say('EWWW!', clamp(e.x, 150, this.W - 150), e.y - 90, 70, '#dff06a', { edge: '#3f6416' }); this.coughT = 0.25; break;
+        case 'toy': this.seen[e.k] = (this.seen[e.k] || 0) + 1; break;
+        case 'trip': this.stars(e.x, e.y, 6, 260); if (e.by === 'sprinkler') for (let i = 0; i < 10; i++) this.add({ kind: 'drop', x: e.x, y: e.y, vx: (Math.random() - 0.5) * 460, vy: -120 - Math.random() * 380, g: 1500, life: 0.7, s: 7 + Math.random() * 7 }); this.say({ tennis: 'OOF!', frisbee: 'FWAP!', sprinkler: 'SPLOOSH!', mess: 'EW, SQUISH!' }[e.by], clamp(e.x, 190, this.W - 190), e.y - 100, 60, '#fff6d8', { edge: e.by === 'sprinkler' ? '#2f78a8' : e.by === 'mess' ? '#7a4a24' : '#c8321f', life: 0.9 }); break;
+        case 'bump': this.stars(e.x, e.y - 50, 3, 150); break;
+        case 'swat': this.add({ kind: 'burst', x: e.x, y: e.y, life: 0.2, s: 50 }); this.say('+' + e.points, clamp(e.x, 120, this.W - 120), e.y - 60, 52, '#ffe14d', { edge: '#4c7d1c' }); break;
         case 'bounce': this.dust(e.x, Math.min(e.y + 40, GROUND), 3, 40, '#bfdc63'); break;
         case 'ball-pop': for (let i = 0; i < 9; i++) this.add({ kind: i % 3 ? 'puff' : 'fish', x: e.x, y: e.y, vx: (Math.random() - 0.5) * 380, vy: -Math.random() * 260, g: i % 3 ? 0 : 900, va: 6, life: 0.6, s: i % 3 ? 22 : 0.6, col: '#a5cc3c' }); break;
         case 'cookie': this.warn('STINK ALERT!', "Cookie's breath: dodge it or bat it back", -1, '#c9ea4e'); break;
@@ -78,6 +82,7 @@
       const img = (k, x, y, W2, H2) => c.drawImage(k, x, y, W2 || k.width / S, H2 || k.height / S);
       c.setTransform(S, 0, 0, S, 0, 0);
       if (this.tox > 0.02 && !still) { c.translate(W / 2, H / 2); c.rotate(Math.sin(t * 1.9) * 0.012 * this.tox); c.scale(1 + 0.03 * this.tox + Math.sin(t * 2.6) * 0.01 * this.tox, 1 + 0.03 * this.tox); c.translate(-W / 2, -H / 2); }
+      if (this.cam) { const q = this.cam, hw = W / 2 / q.z, hh = H / 2 / q.z; c.translate(W / 2, H / 2); c.scale(q.z, q.z); c.translate(-clamp(q.x, hw, W - hw), -clamp(q.y, hh, H - hh)); }
       img(L.sky, 0, 0, W, H);
       for (const [x0, y, v, z] of [[0.1, 30, 9, 1], [0.6, 84, 6, 0.8], [1.05, 12, 12, 0.7]]) { const x = ((x0 * W + t * v) % (W + 560)) - 520; c.globalAlpha = 0.92; img(L.cloud, x, y, 520 * z, 170 * z); } c.globalAlpha = 1;
       c.save(); c.translate(ox * 0.4 + this.par * 0.5, oy * 0.4);
@@ -87,16 +92,21 @@
       c.save(); c.translate(ox, oy);
       const front = ['lunge', 'stuck', 'rise'].includes(s.st), hd = this.headLook(w);
       this.seb(c, w, f, hd, front, gy);
+      for (const q of this.pups) { c.save(); c.translate(q.x, q.y + Math.sin(t * 6 + q.fl) * 4); c.scale(q.fl * 0.92, 0.92); q.art.draw(c, { i: f, t, mode: 'idle', k: 0 }); c.restore(); }
       c.save(); c.translate(0, -gy * 0.6); img(L.ground, 0, 0); if (this.crack > 0) this.cracks(c); c.restore();
       for (const [g, art, fl] of [[w.cookie, T3.Cookie, -1], [w.peanut, T3.Peanut, 1]]) if (g) { c.save(); c.translate(g.x, g.y + Math.sin(t * 7) * 4); const z = 0.8 * (1 + (g.st === 'inhale' ? ease.out(g.k) * 0.09 : g.st === 'blow' ? 0.1 : 0)); c.scale(fl * z, z); if (g.st === 'dizzy') c.rotate(Math.sin(t * 14) * 0.1 + 0.2); art.draw(c, { i: f, t, mode: g.st === 'inhale' ? 'inhale' : g.st === 'blow' ? 'blow' : g.st === 'dizzy' ? 'dizzy' : 'idle', k: Math.min(1, g.k / 0.8) }); c.restore(); if (g.st === 'dizzy') this.orbit(c, g.x, g.y - 120, 74, f); if (g === w.peanut && g.st === 'inhale') this.suck(c, g, t); }
-      for (const q of w.props) { c.save(); c.translate(q.x, GROUND + 6 - q.up - gy * 0.9); if (q.up <= 0) { c.fillStyle = 'rgba(40,24,14,.26)'; c.beginPath(); c.ellipse(0, 4, q.w * 0.56, 10, 0, 0, 7); c.fill(); } const b = Math.sin(q.wob * 13) * q.wob * 0.06; c.scale(1 + b, 1 - b); c.rotate(Math.sin(q.wob * 20) * q.wob * 0.025); T3.Scene.drawProp(c, q.k, f); c.restore(); }
+      for (const q of w.props) { c.save(); c.translate(q.x, GROUND + 6 - q.up - gy * 0.9); if (q.up <= 0) { c.fillStyle = 'rgba(40,24,14,.26)'; c.beginPath(); c.ellipse(0, 4, q.w * 0.56, 10, 0, 0, 7); c.fill(); } const b = Math.sin(q.wob * 13) * q.wob * 0.06; c.scale(1 + b, 1 - b); c.rotate(Math.sin(q.wob * 20) * q.wob * 0.025); if (q.flat) c.scale(1.35, 0.28); T3.Scene.drawProp(c, q.k, f); c.restore(); }
       if (s.st === 'windup' || s.st === 'lunge') { // the shadow of the head, growing on the ground
-        const k = s.st === 'lunge' ? 1 : clamp(s.k / w.T('windup'), 0, 1), x = s.locked ? s.tx : s.x; c.globalAlpha = 0.16 + k * 0.32; c.fillStyle = '#2a1208'; c.beginPath(); c.ellipse(x, GROUND + 6, 70 + k * 62, 15 + k * 9, 0, 0, 7); c.fill(); c.globalAlpha = 1; }
+        const k = s.st === 'lunge' ? 1 : clamp(s.k / w.T('windup'), 0, 1), x = s.locked ? s.tx : s.x; c.globalAlpha = 0.16 + k * 0.32; c.fillStyle = '#2a1208'; c.beginPath(); c.ellipse(x, GROUND + 6, 70 + k * 62, 15 + k * 9, 0, 0, 7); c.fill(); c.globalAlpha = 1;
+        if (s.locked) { // he has picked his spot: this ring is exactly where it hurts
+          const R = w.T('biteHalf') + 16, on = Math.sin(t * 26) > -0.2; c.lineWidth = 15; c.strokeStyle = INK; c.beginPath(); c.ellipse(x, GROUND + 6, R, 27, 0, 0, 7); c.stroke(); c.lineWidth = 8; c.strokeStyle = on ? '#ff4a36' : '#ffd27a'; c.stroke(); c.globalAlpha = 0.3; c.fillStyle = '#ff4a36'; c.fill(); c.globalAlpha = 1; } }
       if (!front) this.hero(c, w, f); else if (s.x) { this.hero(c, w, f); this.head(c, w, f, hd); }
       for (const b of w.balls) { const y = GROUND + 6; c.globalAlpha = 0.24; c.fillStyle = '#2f4a10'; c.beginPath(); c.ellipse(b.x, y, b.r * clamp(1.2 - (y - b.y) / 700, 0.4, 1.1), 8, 0, 0, 7); c.fill(); c.globalAlpha = 1; c.save(); c.translate(b.x, b.y); Fx.ball(c, f, b, t); c.restore(); }
+      this.toys(c, w, f, t);
       for (const b of w.barks) Fx.bark(c, f, b, t);
       if (s.st === 'dizzy') this.orbit(c, s.x, w.headY() - 176, 120, f);
       this.particles(c, f);
+      if (this.shade > 0) { c.globalCompositeOperation = 'multiply'; c.fillStyle = `rgba(84,58,70,${this.shade * 0.7})`; c.fillRect(-60, -60, W + 120, H + 120); c.globalCompositeOperation = 'source-over'; }
       c.save(); c.translate(this.par * -1.6, 0); img(L.front, 0, 0); c.restore();
       c.restore();
       c.setTransform(S, 0, 0, S, 0, 0);
@@ -135,7 +145,7 @@
     }
     seb(c, w, f, hd, headless, gy) {
       const s = w.s, face = Math.abs(s.face) < 0.2 ? 0.2 * (s.face < 0 ? -1 : 1) : s.face, bx = s.x + 70 * face, bob = s.st === 'smug' || s.st === 'dizzy' || s.st === 'title' ? Math.sin(this.t * (s.st === 'smug' ? 17 : 5)) * 3 : 0;
-      c.save(); c.translate(bx, SEB_Y - gy * 0.4); c.scale(face, 1);
+      c.save(); c.translate(bx, SEB_Y - gy * 0.4 + this.rise); c.scale(face, 1);
       const walk = s.x * 0.026 * (s.face > 0 ? -1 : 1), sq = s.st === 'windup' ? -0.25 : s.st === 'stuck' ? 0.55 : 0.04 * Math.sin(this.t * 4);
       T3.Sebastian.draw(c, Object.assign({}, hd, { walk, moving: s.moving, squash: sq, headless, hx: hd.shakeX || 0, hy: w.headY() - 258 + bob }));
       if (!headless && (s.helmet > 0)) { c.translate(T3.Sebastian.HEAD.x + (hd.shakeX || 0), T3.Sebastian.HEAD.y + w.headY() - 258 + bob - 96 - this.helmet * 160); c.rotate(-0.05 + Math.sin(this.t * 9) * 0.02 + this.helmet * 0.6); Fx.bowl(c, rng(800 + f % 3), face < 0 ? -1 : 1); }
@@ -149,25 +159,43 @@
     }
     hero(c, w, f) {
       const p = w.p, s = w.s, t = this.t, sick = p.sick > 0;
-      let floor = GROUND; for (const q of w.props) if (q.up <= 0 && Math.abs(p.x - q.x) < q.ledge / 2 + 12 && p.y <= GROUND - q.h + 2) floor = Math.min(floor, GROUND - q.h);
+      let floor = GROUND; for (const q of w.props) if (q.ledge && q.up <= 0 && Math.abs(p.x - q.x) < q.ledge / 2 + 12 && p.y <= GROUND - q.h + 2) floor = Math.min(floor, GROUND - q.h);
       const hgt = clamp(1 - (floor - p.y) / 420, 0.35, 1); c.fillStyle = 'rgba(40,20,10,.34)'; c.beginPath(); c.ellipse(p.x, floor + 5, 38 * hgt, 8 * hgt, 0, 0, 7); c.fill();
       if (p.inv > 0 && !w.over && !p.knocked && p.inv < TUNE.invulnerable - 0.3 && (t * 14 | 0) % 2) c.globalAlpha = 0.4;
       const near = Math.abs(p.x - s.x) < 230, danger = (s.st === 'windup' || s.st === 'lunge') && near;
       let pose = 'idle', mood = sick ? 'sick' : 'ok', rot = 0, k = 0;
       if (w.over) { pose = 'hurt'; mood = 'hurt'; rot = p.y < GROUND ? t * 5 : 1.35; }
       else if (p.knocked) { pose = 'hurt'; mood = 'hurt'; rot = -t * 15; }
+      else if (p.trip > 0) { pose = 'hurt'; mood = 'hurt'; rot = (p.vx < 0 ? -1 : 1) * (1 - p.trip / TUNE.trip) * 6.283; }
       else if (p.swing > 0) { pose = 'swing'; k = 1 - p.swing / TUNE.swing; if (!sick) mood = 'fun'; }
       else if (p.inv > TUNE.invulnerable - 0.4) { pose = 'hurt'; mood = 'hurt'; }
       else if (!p.on) { if (p.spin > 0) { pose = 'spin'; rot = p.dir * (1 - p.spin / 0.38) * 6.283; } else pose = p.vy < 0 ? 'jump' : 'fall'; }
       else if (Math.abs(p.vx) > 45) pose = 'run'; else if (this.cheer > 0) pose = 'cheer'; else if (danger || s.st === 'title' || (w.peanut && w.peanut.st === 'inhale')) pose = 'hug';
       if (!sick && mood === 'ok') { if (this.cheer > 0) mood = 'happy'; else if (danger || (s.st === 'title' && s.k % 5.2 > 3) || (w.peanut && w.peanut.st === 'inhale')) mood = 'scared'; }
+      const act = this.act; if (act) { pose = act.pose || pose; mood = act.mood; }
       c.save(); c.translate(p.x + (this.cough > 0 ? Math.sin(t * 60) * 3 : 0), p.y + 5);
       if (rot) { c.translate(0, -84); c.rotate(rot); c.translate(0, 84); } c.scale(SIZE * -p.dir, SIZE);
-      T3.TripleT.draw(c, { i: f, t, pose, mood, k, air: !p.on, walk: p.x * 0.034 * p.dir, lx: this.lx * -p.dir, ly: this.ly, blink: (t % 2.9) < 0.11, cough: this.cough > 0.1, sweat: near && s.st === 'psych' });
+      T3.TripleT.draw(c, { i: f, t, pose, mood, k, air: !p.on, walk: p.x * 0.034 * p.dir, lx: (act ? act.lx : this.lx) * -p.dir, ly: act ? act.ly : this.ly, blink: !(act && act.ly < -0.3) && (t % 2.9) < 0.11, cough: this.cough > 0.1, sweat: near && s.st === 'psych' });
       c.restore(); c.globalAlpha = 1;
       if (p.swing > 0 && k > 0.16 && k < 0.8) { // whoosh
         c.save(); c.translate(p.x, p.y - 100); c.scale(p.dir, 1); const a1 = lerp(-2.2, 1.5, ease.out((k - 0.12) / 0.6)), a0 = Math.max(-2.2, a1 - 1.9); c.lineCap = 'round';
         for (const [R, lw, col] of [[112, 26, 'rgba(255,246,216,.85)'], [98, 9, 'rgba(255,206,84,.9)'], [126, 5, INK]]) { c.beginPath(); c.arc(0, 0, R, a0 + (lw > 20 ? 0.12 : 0), a1); c.lineWidth = lw * (1 - k * 0.5); c.strokeStyle = col; c.stroke(); } c.restore(); }
+    }
+    // tennis balls, frisbees and sprinklers, and the little sign that says one is on its way
+    toys(c, w, f, t) {
+      for (const o of w.toys) {
+        if (o.k === 'sprinkler') { c.save(); c.translate(o.x, GROUND + 6); Fx.sprinkler(c, f, o.wait > 0 ? 0 : o.h, t, o.wait > 0); c.restore(); if (o.wait > 0) this.sign2(c, o, o.x, GROUND - 190, t, f, 'MOVE!'); continue; }
+        if (o.wait > 0) { this.sign2(c, o, o.side < 0 ? this.ins.l + 74 : this.W - this.ins.r - 74, 432, t, f, o.k === 'tennis' ? 'JUMP!' : "DON'T JUMP!"); continue; }
+        if (!o.gone) { const y = GROUND + 6; c.fillStyle = 'rgba(40,20,10,.3)'; c.beginPath(); c.ellipse(o.x, y, o.r * clamp(1.1 - (y - o.y) / 500, 0.4, 1), 7, 0, 0, 7); c.fill(); }
+        c.save(); c.translate(o.x, o.y); if (!o.gone) { c.lineCap = 'round'; const d = -Math.sign(o.vx); for (const [yy, L] of [[-14, 60], [2, 86], [17, 52]]) { c.strokeStyle = 'rgba(255,246,216,.75)'; c.lineWidth = 5; c.beginPath(); c.moveTo(d * (o.r + 12), yy * (o.k === 'tennis' ? 1 : 0.6)); c.lineTo(d * (o.r + 12 + L), yy * (o.k === 'tennis' ? 1 : 0.6)); c.stroke(); } }
+        if (o.k === 'tennis') { c.rotate(o.a); Fx.tennis(c, f); } else { c.rotate(o.gone ? o.a : Math.sin(o.t * 5) * 0.1 - 0.08 * Math.sign(o.vx)); Fx.frisbee(c, f); } c.restore();
+      }
+    }
+    sign2(c, o, x, y, t, f, text) {
+      const z = 1 + Math.sin(t * 16) * 0.07; c.save(); c.translate(x, y); c.scale(z, z);
+      if (o.k !== 'sprinkler') { c.beginPath(); c.arc(0, 0, 46, 0, 7); c.fillStyle = '#ffce54'; c.fill(); c.lineWidth = 7; c.strokeStyle = INK; c.stroke(); c.save(); c.scale(0.86, 0.86); if (o.k === 'tennis') Fx.tennis(c, f); else { c.scale(0.8, 0.8); Fx.frisbee(c, f); } c.restore(); }
+      else { c.beginPath(); c.moveTo(-26, -8); c.lineTo(26, -8); c.lineTo(0, 28); c.closePath(); c.lineJoin = 'round'; c.lineWidth = 14; c.strokeStyle = INK; c.stroke(); c.fillStyle = '#7cc8ee'; c.fill(); }
+      if ((this.seen[o.k] || 0) <= 3) { c.font = '40px Ranchers, serif'; const wide = c.measureText(text).width / 2; c.translate(o.side ? -o.side * (wide + 66) : 0, o.side ? 0 : -44); Fx.lettering(c, text, 40, '#fffaf0'); } c.restore();
     }
     orbit(c, x, y, R, f) { const r = rng(880 + f % 3); for (let i = 0; i < 5; i++) { const a = this.t * 4.6 + i * 1.257; c.save(); c.translate(x + Math.cos(a) * R, y + Math.sin(a) * R * 0.28); c.rotate(a); c.scale(0.9 + Math.sin(a) * 0.25, 0.9 + Math.sin(a) * 0.25); if (i % 2) { c.scale(0.42, 0.42); T3.bone(c, r, '#fbf1d8', 8); } else Fx.star(c, r, 17); c.restore(); } }
     suck(c, g, t) { c.lineCap = 'round'; for (let i = 0; i < 12; i++) { const u = (t * 1.7 + i * 0.137) % 1, a = Math.PI + (i / 11 - 0.5) * 1.9, d = 120 + (1 - u) * 300; c.globalAlpha = u * 0.7; c.strokeStyle = '#fff6d8'; c.lineWidth = 5; c.beginPath(); c.moveTo(g.x + Math.cos(a) * d, g.y + Math.sin(a) * d * 0.8); c.lineTo(g.x + Math.cos(a) * (d + 46), g.y + Math.sin(a) * (d + 46) * 0.8); c.stroke(); } c.globalAlpha = 1; }
@@ -177,6 +205,7 @@
         if (b.kind === 'puff') Fx.puff(c, r, b.s * (0.7 + u * 0.8), (1 - u) * 0.9, b.col); else if (b.kind === 'star') { c.globalAlpha = Math.min(1, (1 - u) * 2.5); Fx.star(c, r, b.s); }
         else if (b.kind === 'burst') { const z = 0.6 + ease.out(u) * 0.6; c.scale(z, z); c.globalAlpha = Math.min(1, (1 - u) * 3); Fx.burst(c, r, b.s, 10, '#ffd54a'); Fx.burst(c, r, b.s * 0.62, 9, '#fff9e2', '#e2503a'); }
         else if (b.kind === 'text') { const z = ease.back(Math.min(1, b.k / 0.16)); c.scale(z, z); c.globalAlpha = Math.min(1, (1 - u) * 3.5); Fx.lettering(c, b.text, b.size, b.fill, { edge: b.edge }); }
+        else if (b.kind === 'drop') { c.globalAlpha = Math.min(1, (1 - u) * 2); oval(c, r, 0, 0, b.s, b.s * 1.2, { fill: '#a9def5', lw: 3.4 }); }
         else if (b.kind === 'ring') { c.globalAlpha = 1 - u; c.lineWidth = 7 * (1 - u) + 1; c.strokeStyle = '#fff6d8'; c.beginPath(); c.ellipse(0, 0, b.s * (0.5 + u), 13 * (0.5 + u), 0, 0, 7); c.stroke(); }
         else if (b.kind === 'heart') { c.globalAlpha = 1 - u; Fx.heart(c, r, b.s, true); } else if (b.kind === 'fish') { c.globalAlpha = 1 - u; c.scale(b.s, b.s); Fx.fish(c, f); }
         c.restore(); }

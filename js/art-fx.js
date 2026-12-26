@@ -23,6 +23,14 @@
     for (const [x, y, R, a] of [[-26, -10, 22, 1], [20, 20, 24, 2.6], [22, -26, 17, 0.4], [-16, 30, 15, 4]]) { const q = []; for (let k = 0; k < 9; k++) { const b = a + k * 0.6; q.push([x + Math.cos(b) * R * (1 - k * 0.09), y + Math.sin(b) * R * (1 - k * 0.09)]); } line(c, r, q, { lw: 5, ink: 'rgba(60,96,20,.55)' }); }
     c.restore();
   });
+  const tennis = new Cel('fxTennis', [-42, -42, 42, 42], (c, r) => {
+    oval(c, r, 0, 0, 30, 30, { fill: '#d3e64a', lw: 6, n: 10, w: 1.4 }); c.save(); c.beginPath(); c.arc(0, 0, 27, 0, 7); c.clip(); c.globalAlpha = 0.35; oval(c, r, 8, 12, 26, 22, { fill: '#8ea31f', lw: 0 }); c.globalAlpha = 1;
+    for (const s of [-1, 1]) line(c, r, [[s * 28, -22], [s * 11, -8], [s * 11, 10], [s * 28, 24]], { lw: 5, ink: '#fffbe6', w: 0.8 }); c.restore(); for (let i = 0; i < 9; i++) { const a = i * 0.7; line(c, r, [[Math.cos(a) * 29, Math.sin(a) * 29], [Math.cos(a + 0.12) * 35, Math.sin(a + 0.12) * 35]], { lw: 3 }); }
+  });
+  const frisbee = new Cel('fxFrisbee', [-62, -30, 62, 30], (c, r) => {
+    blob(c, r, [[-50, 6], [-38, -9], [0, -15], [38, -9], [50, 6], [36, 14], [0, 17], [-36, 14]], { fill: '#e2503a', lw: 6, w: 1.2 }); blob(c, r, [[-30, -5], [0, -11], [30, -5], [0, 1]], { fill: '#ff8a6c', lw: 3.4, w: 1 });
+    c.globalAlpha = 0.9; c.fillStyle = '#fff6d8'; for (const [x, y, q] of [[0, -4, 5], [-8, -7, 2.6], [0, -9, 2.6], [8, -7, 2.6]]) { c.beginPath(); c.ellipse(x, y, q * 1.4, q * 0.6, 0, 0, 7); c.fill(); } c.globalAlpha = 1; line(c, r, [[-44, 8], [0, 12], [44, 8]], { lw: 3.4, ink: '#8c2417', w: 0.8 });
+  });
   T3.Fx = {
     ball(c, i, b, t) { // b: {r, vx, vy, a, sq, side}
       const s = b.r / 55, sp = Math.hypot(b.vx, b.vy) || 1;
@@ -34,6 +42,20 @@
       for (const [k, x, y, z, w] of [[fish, -14, -18, 0.6, 0.4], [poop, 16, 14, 0.62, -0.3], [fish, -14, 28, 0.42, -0.7]]) { c.save(); c.translate(x, y); c.rotate(w + Math.sin(t * 4 + x) * 0.25); c.scale(z, z); k.draw(c, i); c.restore(); }
       c.restore(); c.globalAlpha = 0.8; c.fillStyle = '#fbffd8'; c.beginPath(); c.ellipse(-22, -30, 14, 7, -0.6, 0, 7); c.fill(); c.globalAlpha = 1; c.restore();
       for (let k = 0; k < 3; k++) { const u = (t * 0.9 + k / 3) % 1; c.globalAlpha = 1 - u; line(c, rng(k + 3), [[-18 + k * 18, -b.r - 6 - u * 26], [-12 + k * 18, -b.r - 18 - u * 26], [-20 + k * 18, -b.r - 30 - u * 26]], { lw: 4.5, ink: '#7fae2c' }); } c.globalAlpha = 1;
+    },
+    tennis: (c, i) => tennis.draw(c, i), frisbee: (c, i) => frisbee.draw(c, i),
+    // a lawn sprinkler: h = how high the water is right now
+    sprinkler(c, i, h, t, warn) {
+      const r = rng(600 + i % 3);
+      if (h > 4) {
+        const wob = (y, s) => s * (15 + Math.sin(y * 0.05 + t * 26) * 4 + (y / h) * 12); c.beginPath(); c.moveTo(-9, -16); for (let k = 1; k <= 8; k++) { const y = h * k / 8; c.lineTo(wob(y, -1), -16 - y); } c.quadraticCurveTo(-74, -h - 44, -62, -h + 22); c.quadraticCurveTo(-46, -h - 8, -20, -h + 6); c.lineTo(20, -h + 6); c.quadraticCurveTo(46, -h - 8, 62, -h + 22); c.quadraticCurveTo(74, -h - 44, wob(h, 1), -16 - h); for (let k = 8; k >= 1; k--) { const y = h * k / 8; c.lineTo(wob(y, 1), -16 - y); } c.lineTo(9, -16); c.closePath();
+        c.fillStyle = '#8fd3f2'; c.fill(); c.lineWidth = 6; c.lineJoin = 'round'; c.strokeStyle = INK; c.stroke(); for (const s of [-6, 5]) line(c, r, [[s, -24], [s * 1.6 + 2, -h * 0.5], [s * 2, -h * 0.94]], { lw: 5, ink: '#e6f8ff' });
+        for (let k = 0; k < 8; k++) { const u = (t * 2.2 + k * 0.29) % 1, a = (k % 2 ? 1 : -1) * (30 + (k * 37) % 60); oval(c, r, a * (0.5 + u), -h - 20 + u * u * 190, 6, 8, { fill: '#c5ecfb', lw: 3 }); }
+      }
+      c.save(); if (warn) c.translate(Math.sin(t * 70) * 3, Math.sin(t * 50) * 2);
+      blob(c, r, [[-34, 4], [-28, -8], [28, -8], [34, 4]], { fill: '#4c7d3a', lw: 5 }); blob(c, r, [[-12, -6], [-10, -26], [10, -26], [12, -6]], { fill: '#d9b04a', lw: 5 }); blob(c, r, [[-19, -24], [19, -24], [15, -34], [-15, -34]], { fill: '#e8603c', lw: 4.6 });
+      if (warn) for (let k = 0; k < 4; k++) { const u = (t * 3 + k * 0.25) % 1; oval(c, r, (k - 1.5) * 22 * (0.4 + u), -36 - Math.sin(u * 3.1) * 40, 5, 6.5, { fill: '#a9def5', lw: 3 }); }
+      c.restore();
     },
     fish: (c, i) => fish.draw(c, i), poop: (c, i) => poop.draw(c, i),
     /* Peanut's bark: a solid shockwave travelling left with WOOF! riding behind it.

@@ -5,7 +5,7 @@
   T3.calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const store = { get(k, d) { try { const v = localStorage.getItem('triplet.' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem('triplet.' + k, JSON.stringify(v)); } catch (e) {} } };
   const view = new T3.View($('cv')), stage = $('stage');
-  let world, state = 'turn', W = 1280, U = 1, rot = false, built = false, raf = 0, last = 0, acc = 0, titleT = 0, overT = 0, seen = store.get('rules', false), firstRun = true, box = { l: 0, t: 0, w: 1, h: 1 };
+  let world, state = 'turn', W = 1280, U = 1, rot = false, built = false, raf = 0, last = 0, acc = 0, titleT = 0, overT = 0, introT = 0, seen = store.get('rules', false), firstRun = true, box = { l: 0, t: 0, w: 1, h: 1 };
 
   /* ---------------------------------------------------------------- fitting the screen
      A phone still held (or locked) upright gets the whole stage turned 90 degrees, so turning the phone always works. */
@@ -14,7 +14,7 @@
     W = Math.round(clamp(720 * sw / sh, 1100, 1800)); U = Math.min(sw / W, sh / 720); const w = W * U, h = 720 * U;
     stage.style.width = w + 'px'; stage.style.height = h + 'px'; stage.style.transform = `translate(-50%, -50%) rotate(${rot ? 90 : 0}deg)`; stage.style.setProperty('--u', U + 'px'); stage.classList.toggle('narrow', W < 1330);
     const cs = getComputedStyle($('safe')), p = ['Top', 'Right', 'Bottom', 'Left'].map((k) => parseFloat(cs['padding' + k]) || 0), q = rot ? [p[1], p[2], p[3], p[0]] : p, mx = (sw - w) / 2, my = (sh - h) / 2;
-    const s = [Math.max(0, q[0] - my), Math.max(0, q[1] - mx), Math.max(0, q[2] - my), Math.max(0, q[3] - mx)];['--st', '--sr', '--sb', '--sl'].forEach((k, i) => stage.style.setProperty(k, s[i] + 'px')); box = { vw, vh, w, h, sr: s[1] / U, sb: s[2] / U };
+    const s = [Math.max(0, q[0] - my), Math.max(0, q[1] - mx), Math.max(0, q[2] - my), Math.max(0, q[3] - mx)];['--st', '--sr', '--sb', '--sl'].forEach((k, i) => stage.style.setProperty(k, s[i] + 'px')); box = { vw, vh, w, h, sl: s[3] / U, sr: s[1] / U, sb: s[2] / U };
     const S = clamp(U * Math.min(devicePixelRatio || 1, 3), 0.5, touch ? 1.3 : 1.5); view.size(W, S, { l: s[3] / U, r: s[1] / U, t: s[0] / U });
     const o = { W, safeL: s[3] / U, safeR: s[1] / U }; if (!world) { world = new World(o); } else world.resize(o); if (state !== 'play' && state !== 'paused' && state !== 'over' && state !== 'entry') pose();
     $('turn').classList.toggle('wide', !tall); $('turn').classList.toggle('ok', !tall); if (built) turnText(tall);
@@ -25,7 +25,7 @@
 
   /* ---------------------------------------------------------------- screens */
   const screens = ['home', 'rules', 'scores', 'paused', 'over', 'entry'];
-  function show(name) { screens.forEach((s) => $(s).classList.toggle('show', s === name)); const play = name === 'play'; $('pads').hidden = !play; $('soundBtn').hidden = play || name === 'entry'; view.hud = ['play', 'paused'].includes(name); state = name; const f = { home: seen ? 'startBtn' : 'rulesBtn', rules: 'rulesOk', scores: 'scoresOk', paused: 'resumeBtn', over: 'againBtn' }[name]; if (f && !touch) $(f).focus({ preventScroll: true }); }
+  function show(name) { screens.forEach((s) => $(s).classList.toggle('show', s === name)); const play = name === 'play'; $('pads').hidden = !play; $('skipBtn').hidden = name !== 'intro'; $('soundBtn').hidden = play || name === 'entry' || name === 'intro'; view.hud = ['play', 'paused'].includes(name); state = name; const f = { home: seen ? 'startBtn' : 'rulesBtn', rules: 'rulesOk', scores: 'scoresOk', paused: 'resumeBtn', over: 'againBtn' }[name]; if (f && !touch) $(f).focus({ preventScroll: true }); }
   function pose() { // the title tableau
     world.reset(); const w = world, L = w.L, span = w.R - w.L; w.p.x = L + span * 0.55; w.p.dir = 1; w.s.st = 'title'; w.s.k = 0; w.s.x = L + span * 0.745; w.s.face = 1; w.s.dir = -1; w.props = []; w.cookie = { st: 'in', k: 0, show: 1, side: -1, x: L + 66, y: 505 }; w.peanut = { st: 'in', k: 0, show: 1, side: 1, x: w.R - 62, y: 262 };
   }
@@ -42,18 +42,22 @@
   tap('scoresBtn', () => { fillTable(-1); $('scoresOk').onclick = () => { A.play('click'); home(false); }; show('scores'); });
   tap('startBtn', () => wipe(start, { x: world.p.x, y: GROUND - 90 })); tap('againBtn', () => wipe(start)); tap('overHome', () => wipe(() => home(true)));
   tap('overScores', () => { fillTable(mine); $('scoresOk').onclick = () => { A.play('click'); show('over'); }; show('scores'); });
-  tap('pauseBtn', pause); tap('resumeBtn', resume); tap('quitBtn', () => wipe(() => home(true)));
+  tap('pauseBtn', pause); tap('skipBtn', fight); tap('resumeBtn', resume); tap('quitBtn', () => wipe(() => home(true)));
   const soundUi = () => { document.querySelectorAll('.sound').forEach((b) => b.classList.toggle('muted', A.muted)); $('soundBtn2').textContent = 'Sound: ' + (A.muted ? 'off' : 'on'); $('soundBtn').setAttribute('aria-label', 'Sound ' + (A.muted ? 'off' : 'on')); };
   for (const b of ['soundBtn', 'soundBtn2']) $(b).onclick = () => { A.unlock(); A.toggle(); soundUi(); A.play('click'); }; soundUi();
 
+  // the film first, then the round. The music runs through both without a break.
   function start() {
-    world.reset(); view.bits = []; view.tox = view.haze = view.crack = view.quake = 0; view.banner = null; view.L.trees.forEach((q) => { q.st = 'up'; q.a = 0; }); view.title = 0; clearInput(); show('play'); acc = 0; A.music('boss', { restart: true }); A.muffle(false); A.level(1);
+    view.bits = []; view.tox = view.haze = view.crack = view.quake = 0; view.banner = null; view.L.trees.forEach((q) => { q.st = 'up'; q.a = 0; }); view.title = 0; introT = 0; T3.Intro.begin(world, view); show('intro'); A.sick(false); A.music('boss', { restart: true }); A.muffle(false); A.level(1);
+  }
+  function fight() {
+    T3.Intro.finish(view); world.reset(); world.p.x = world.s.x = (world.L + world.R) / 2; world.props = world.make(0); clearInput(); show('play'); acc = 0;
     view.warn('READY?', firstRun ? 'Watch his eyes' : 'Here he comes', 0, '#ffce54'); view.banner.life = 1.5; setTimeout(() => { if (state === 'play' && world.t < 4) { view.banner = null; view.say('GOOD LUCK, LOG!', W / 2, 250, 88, '#fff6d8', { edge: '#c8321f', life: 1.1 }); } }, 1500);
-    if (touch) for (const h of ['hintL', 'hintR']) { $(h).classList.add('show'); setTimeout(() => $(h).classList.remove('show'), 5200); } firstRun = false;
+    firstRun = false;
   }
   function pause() { if (state !== 'play') return; clearInput(); show('paused'); A.muffle(true); A.level(0.5); A.play('snore', { gain: 0.8 }); }
   function resume() { show('play'); last = performance.now(); acc = 0; A.muffle(world.p.sick > 0); A.level(1); }
-  addEventListener('blur', pause); document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(); } else last = performance.now(); });
+  addEventListener('blur', pause); document.addEventListener('visibilitychange', () => { A.sleep(document.hidden); if (document.hidden) { pause(); } else last = performance.now(); });
 
   /* ---------------------------------------------------------------- game over and high scores */
   const HOUSE = [['SEBASTIAN', 1500, 90], ['PEANUT', 1000, 70], ['COOKIE', 700, 50], ['MAILMAN', 400, 30], ['SQUIRREL', 200, 15]].map(([n, s, t]) => ({ n, s, t }));
@@ -78,22 +82,27 @@
   [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'DEL', 'OK'].forEach((k) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = k; if (k.length > 1) b.className = k.toLowerCase(); b.onclick = () => key(k); $('keys').append(b); });
 
   /* ---------------------------------------------------------------- controls */
-  const inp = { ptr: new Map(), keys: {}, jump: 0, swing: 0, coast: 0, lastDir: 0, lastT: 0 };
-  function clearInput() { inp.ptr.clear(); inp.keys = {}; inp.jump = inp.swing = inp.coast = 0; $('jump').classList.remove('down'); $('swing').classList.remove('down'); }
-  const hit = (x, y) => { const jx = W - 24 - 88 - box.sr, jy = 720 - 24 - 88 - box.sb, sx = W - 42 - 70 - box.sr, sy = 720 - 222 - 70 - box.sb; if (Math.hypot(x - jx, y - jy) < 112) return 'jump'; if (Math.hypot(x - sx, y - sy) < 88) return 'swing'; return x < W / 2 ? 'left' : 'right'; };
-  const steer = (d) => { inp.lastDir = d; inp.lastT = performance.now(); };
-  const pressJump = () => { inp.jump = 0.13; inp.coast = performance.now() - inp.lastT < 380 ? inp.lastDir : 0; }; // same thumb: slide or hop from "right" to JUMP and he keeps running
-  stage.addEventListener('pointerdown', (e) => { if (state !== 'play' || e.target.closest('button')) return; A.unlock(); const r = hit(...toStage(e)); inp.ptr.set(e.pointerId, r); if (r === 'jump') pressJump(); else if (r === 'swing') inp.swing = 0.13; $(r) && $(r).classList.add('down'); try { stage.setPointerCapture(e.pointerId); } catch (x) {} });
-  stage.addEventListener('pointermove', (e) => { const r = inp.ptr.get(e.pointerId); if (r !== 'left' && r !== 'right') return; const n = hit(...toStage(e)); if (n === r) return; steer(r === 'left' ? -1 : 1); if (n === 'jump') { pressJump(); $('jump').classList.add('down'); inp.ptr.set(e.pointerId, n); } else if (n !== 'swing') { inp.ptr.delete(e.pointerId); inp.ptr.set(e.pointerId, n); } });
-  const lift = (e) => { const r = inp.ptr.get(e.pointerId); if (!r) return; inp.ptr.delete(e.pointerId); if (r === 'left' || r === 'right') steer(r === 'left' ? -1 : 1); else $(r).classList.remove('down'); }; for (const k of ['pointerup', 'pointercancel']) addEventListener(k, lift);
+  const inp = { ptr: new Map(), keys: {}, jump: 0, swing: 0 };
+  function clearInput() { inp.ptr.clear(); inp.keys = {}; inp.jump = inp.swing = 0; paint(); }
+  // Right thumb: the D-pad. Anywhere on the right half counts, so you never have to look for it. Left thumb: whichever of JUMP and SWING is closer.
+  const steer = (x) => (x < W - box.sr - 24 - 152 ? 'left' : 'right'), press = (x, y) => (Math.hypot(x - box.sl - 108, y - 720 + 108 + box.sb) - 84 < Math.hypot(x - box.sl - 271, y - 720 + 91 + box.sb) - 67 ? 'jump' : 'swing');
+  function paint() { const on = [...inp.ptr.values()]; for (const k of ['jump', 'swing']) $(k).classList.toggle('down', on.includes(k)); for (const k of ['left', 'right']) $('dpad').classList.toggle(k, on.includes(k)); }
+  function finger(e, first) {
+    const [x, y] = toStage(e), was = inp.ptr.get(e.pointerId); if (!first && !was) return;
+    const steering = first ? x > W / 2 : was === 'left' || was === 'right', r = steering ? steer(x) : press(x, y); if (r === was) return;
+    inp.ptr.delete(e.pointerId); inp.ptr.set(e.pointerId, r); if (!steering) inp[r] = 0.13; paint();
+  }
+  stage.addEventListener('pointerdown', (e) => { if (state !== 'play' || e.target.closest('button')) return; A.unlock(); finger(e, true); try { stage.setPointerCapture(e.pointerId); } catch (x) {} });
+  stage.addEventListener('pointermove', (e) => finger(e, false));
+  for (const k of ['pointerup', 'pointercancel']) addEventListener(k, (e) => { if (inp.ptr.delete(e.pointerId)) paint(); });
   stage.addEventListener('touchstart', (e) => { if (state === 'play' && !e.target.closest('button')) e.preventDefault(); }, { passive: false }); for (const k of ['gesturestart', 'contextmenu', 'dblclick']) document.addEventListener(k, (e) => e.preventDefault());
   const KEYS = { ArrowLeft: 'left', a: 'left', ArrowRight: 'right', d: 'right', ' ': 'jump', ArrowUp: 'jump', w: 'jump', x: 'swing', z: 'swing', Shift: 'swing', j: 'swing' };
   addEventListener('keydown', (e) => {
     const kk = e.key.length === 1 ? e.key.toLowerCase() : e.key; if (e.metaKey || e.ctrlKey || e.altKey) return;
     if (state === 'entry') { if (/^[a-z]$/.test(kk)) key(kk.toUpperCase()); else if (kk === 'Backspace') key('DEL'); else if (kk === 'Enter') { e.preventDefault(); key('OK'); } return; }
-    if (kk === 'Escape' || kk === 'p') { if (state === 'play') pause(); else if (state === 'paused') resume(); return; } const k = KEYS[kk]; if (state !== 'play' || !k) return; e.preventDefault(); if (!e.repeat) { if (k === 'jump') inp.jump = 0.13; else if (k === 'swing') inp.swing = 0.13; } inp.keys[k] = true; });
+    if (state === 'intro') { if ([' ', 'Enter', 'Escape'].includes(kk) && !e.repeat) { e.preventDefault(); fight(); } return; } if (kk === 'Escape' || kk === 'p') { if (state === 'play') pause(); else if (state === 'paused') resume(); return; } const k = KEYS[kk]; if (state !== 'play' || !k) return; e.preventDefault(); if (!e.repeat) { if (k === 'jump') inp.jump = 0.13; else if (k === 'swing') inp.swing = 0.13; } inp.keys[k] = true; });
   addEventListener('keyup', (e) => { const k = KEYS[e.key.length === 1 ? e.key.toLowerCase() : e.key]; if (k) inp.keys[k] = false; });
-  function read() { let dir = 0; for (const r of inp.ptr.values()) { if (r === 'left') dir = -1; else if (r === 'right') dir = 1; } if (inp.keys.left) dir = -1; if (inp.keys.right) dir = inp.keys.left ? 0 : 1; return { left: dir < 0, right: dir > 0, jump: inp.jump > 0, swing: inp.swing > 0, coast: inp.coast }; }
+  function read() { let dir = 0; for (const r of inp.ptr.values()) { if (r === 'left') dir = -1; else if (r === 'right') dir = 1; } if (inp.keys.left) dir = -1; if (inp.keys.right) dir = inp.keys.left ? 0 : 1; return { left: dir < 0, right: dir > 0, jump: inp.jump > 0, swing: inp.swing > 0 }; }
 
   /* ---------------------------------------------------------------- sounds for what happens */
   const buzz = (p) => { try { navigator.vibrate && navigator.vibrate(p); } catch (e) {} };
@@ -102,10 +111,12 @@
     switch (e.type) {
       case 'jump': P('jump', { gain: 0.5 }); break; case 'jump2': P('jump2', { gain: 0.5 }); break; case 'land': P('land', { gain: 0.5 }); break; case 'swing': P('swing', { gain: 0.9 }); break;
       case 'bonk': P('bonk'); P(e.who === 'sebastian' ? 'whine' : 'woof2', { delay: 0.14, gain: 0.8, rate: e.who === 'sebastian' ? 0.7 : 1.1 }); buzz(30); break; case 'batted': P('bonk', { rate: 1.3, gain: 0.7 }); break; case 'clang': P('clang'); buzz(20); break;
-      case 'glance': A.play(e.dir < 0 ? 'glance' : 'glance2', { pan: e.dir * 0.6, gain: 0.95 }); break; case 'growl': P('growl', { gain: 0.95 }); break; case 'lunge': P('lunge', { gain: 0.7 }); break; case 'chomp': P('chomp'); buzz(25); break; case 'smug': P('lick', { delay: 0.42, gain: 0.7 }); P('pant', { delay: 1.05, gain: 0.55 }); break;
+      case 'glance': A.play(e.dir < 0 ? 'glance' : 'glance2', { pan: e.dir * 0.6, gain: 0.95 }); break; case 'growl': P('growl', { gain: 0.95 }); break; case 'lock': P('growl2', { gain: 0.9 }); break; case 'lunge': P('lunge', { gain: 0.7 }); break; case 'chomp': P('chomp'); buzz(25); break; case 'smug': P('lick', { delay: 0.42, gain: 0.7 }); P('pant', { delay: 1.05, gain: 0.55 }); break;
       case 'hurt': if (e.by !== 'cookie') P('hurt', { gain: 0.85 }); buzz([60, 40, 60]); break; case 'poison': P('squelch'); break; case 'bounce': P('bounce', { gain: 0.5, rate: 0.9 + Math.random() * 0.25 }); break; case 'ball-pop': P('pop', { gain: 0.7 }); break;
       case 'cookie': A.play('stink', { pan: -0.7 }); break; case 'cookie-blow': A.play('blow', { pan: -0.6 }); break; case 'peanut': A.play('alarm', { pan: 0.4 }); break; case 'peanut-inhale': A.play('rumble', { gain: 1 }); buzz([30, 60, 30, 60, 30, 60, 30]); break; case 'peanut-blow': A.play('bark', { pan: 0.2 }); A.play('tree', { delay: 0.75, pan: 0.4, gain: 0.8 }); A.play('tree', { delay: 1.25, pan: -0.4, gain: 0.7, rate: 0.85 }); buzz(400); break;
       case 'peanut-dizzy': case 'cookie-dizzy': break; case 'wall': P('splat'); buzz(120); break; case 'heart': case 'spare': A.play('heart'); break; case 'shuffle': A.play('shuffle', { gain: 0.7 }); break; case 'prop': P('drop', { gain: 0.7 }); break; case 'helmet': P('clang', { rate: 1.25, gain: 0.5 }); break;
+      case 'bump': P('drop', { gain: 0.45, rate: 1.2 }); break; case 'hop': P('tock', { gain: 0.4 }); break; case 'frisbee-go': P('whirr', { gain: 0.7 }); break; case 'sprinkler-go': P('spray', { gain: 0.6 }); break; case 'swat': P('bonk', { rate: 1.45, gain: 0.5 }); break;
+      case 'trip': P(e.by === 'mess' ? 'squelch' : 'bonk', { gain: 0.55, rate: 0.85 }); P('slip', { gain: 0.6, delay: 0.05 }); buzz(40); break;
       case 'over': A.music(null, { fade: 0.05 }); A.play('lose', { delay: 0.35 }); break;
     }
   }
@@ -118,8 +129,11 @@
     if (state === 'play') {
       if (view.iris > 0.35 || world.t > 0) { acc += dt * (world.over ? 0.55 : 1); while (acc >= DT) { acc -= DT; const q = read(), w = world; w.step(DT, q); for (const e of w.drain()) { if (e.type === 'jump' || e.type === 'jump2') { inp.jump = 0; } if (e.type === 'swing') inp.swing = 0; view.react(e, w); sound(e); } if (w.freeze <= 0) { inp.jump = Math.max(0, inp.jump - DT); inp.swing = Math.max(0, inp.swing - DT); } } }
       A.sick(world.p.sick > 0 && !world.over); if (world.over) { overT += dt; if (overT > 3) { overT = 0; gameOver(); } } else overT = 0;
-      const lowRight = (x, y, r) => x > W - 260 - box.sr && y > 330 - r; const busy = lowRight(world.p.x, world.p.y, 0) || world.balls.some((b) => lowRight(b.x, b.y, 40)) || world.s.x > W - 330; $('jump').classList.toggle('ghost', busy); $('swing').classList.toggle('ghost', busy);
+      const near = [world.p, ...world.balls, ...world.toys].filter((q) => q.y > 500), left = near.some((q) => q.x < box.sl + 400), right = near.some((q) => q.x > W - box.sr - 390); // see-through while something is behind them
+      $('jump').classList.toggle('ghost', left); $('swing').classList.toggle('ghost', left); $('dpad').classList.toggle('ghost', right);
       view.update(dt, world);
+    } else if (state === 'intro') {
+      introT += dt; if (T3.Intro.step(introT, world, view, A.play)) fight(); view.update(dt, world);
     } else if (state !== 'paused') { if (world.s.st === 'title') world.s.k += dt; view.title = ['home'].includes(state) ? Math.min(1, view.title + dt * 2.2) : 0; view.update(dt, world); }
     if (state === 'rules') return; view.nap = state === 'paused' ? (view.nap || 0) + dt : 0; view.draw(world);
   }

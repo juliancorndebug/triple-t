@@ -275,6 +275,10 @@ def effects():
         sr, x = wavfile.read(os.path.join(CLIPS, f)); e = np.convolve(np.abs(x.astype(float)), np.ones(900) / 900, 'same'); a = max(0, int(np.argmax(e > e.max() * .45)) / sr - .03); F[f'cough{k + 1}'] = pitch(clip(f, a, d), 1.32) * .9
     F['snore'] = pitch(clip('4-191297-A-28.wav', 0, 2.4), .9) * .7
     F['woof1'] = bark('deep', 'D4') * .8; F['woof2'] = bark('high', 'D6') * .6; F['woof3'] = bark('mid', 'A4') * .7
+    F['tock'] = mixed(.12, (norm(sweep(.09, 760, 420, .6)) * env(int(.09 * SR), .001, .07), 0, .8, 0), (noise(.03, 900, 5000), 0, .25, 0))  # tennis ball on dirt
+    F['whirr'] = norm(filt(noise(.7, 500, 2600), 'low', 2600) * (.55 + .45 * np.sin(2 * np.pi * 21 * T(.7))) * np.hanning(int(.7 * SR)) ** .7) * .5  # spinning frisbee
+    F['spray'] = norm(noise(1.3, 1100, 8000) * (.6 + .4 * np.sign(np.sin(2 * np.pi * 13 * T(1.3)))) * env(int(1.3 * SR), .04, .4)) * .5  # sprinkler
+    F['slip'] = mixed(.62, (whistle(.42, 1500, 360, 1.3), 0, .55, 0), (thud(.2, 110), .4, .8, 0))  # slide whistle and a bump
     gap = .12; at = .3; sheet = [np.zeros((int(at * SR), 2))]; sheet[0][int(.1 * SR)] = 1.0; table = {}  # a single click at 0.1 s tells the game exactly where the sheet starts, whatever the decoder trimmed
     for k, x in F.items():
         x = st(np.asarray(x)); pk = np.abs(x).max(); x = x if pk <= 1 else x / pk; e = np.nonzero(np.abs(x).max(1) > .004)[0]; x = x[:e[-1] + int(.03 * SR)] if len(e) else x; f = min(len(x), int(.03 * SR)); x[-f:] *= np.linspace(1, 0, f)[:, None]

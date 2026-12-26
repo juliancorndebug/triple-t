@@ -10,7 +10,7 @@ const bots = {
   masher: (w, r, m) => { if (w.t > (m.n || 0)) { m.n = w.t + 0.3; m.i = { left: r() < 0.5 }; m.i.right = !m.i.left; } return Object.assign({ jump: r() < 0.02, swing: r() < 0.03 }, m.i); },
   // reacts late, only looks at the biggest danger
   player: (react, fight) => (w, r, m) => {
-    const p = w.p, s = w.s, i = {}; m.log = m.log || []; m.log.push({ st: s.st, tx: s.tx, x: s.x, locked: s.locked, cookie: w.cookie && w.cookie.st, peanut: w.peanut && w.peanut.st, g: w.balls[0] && { x: w.balls[0].x, y: w.balls[0].y, vx: w.balls[0].vx, vy: w.balls[0].vy }, b: !!w.barks[0] });
+    const p = w.p, s = w.s, i = {}; m.log = m.log || []; m.log.push({ st: s.st, tx: s.tx, x: s.x, locked: s.locked, cookie: w.cookie && w.cookie.st, peanut: w.peanut && w.peanut.st, g: w.balls[0] && { x: w.balls[0].x, y: w.balls[0].y, vx: w.balls[0].vx, vy: w.balls[0].vy }, b: !!w.barks[0], toys: w.toys.map((q) => ({ k: q.k, x: q.x, vx: q.vx, wait: q.wait, gone: q.gone })) });
     const o = m.log[Math.max(0, m.log.length - 1 - Math.round(react / DT))]; if (m.log.length > 200) m.log.shift();
     const go = (x) => { if (Math.abs(x - p.x) > 14) i[x < p.x ? 'left' : 'right'] = true; };
     if (o.st === 'windup' || o.st === 'lunge') { const away = p.x < o.tx ? -1 : 1, room = away < 0 ? p.x - w.L : w.R - p.x; const d = room < 150 ? -away : away; if (Math.abs(p.x - o.tx) < 170) { i[d < 0 ? 'left' : 'right'] = true; } }
@@ -19,23 +19,27 @@ const bots = {
     else if (fight && s.helmet <= 0 && ['smug', 'stuck', 'rise'].includes(o.st)) { go(s.x); if (Math.abs(s.x - p.x) < 110) { if (p.on && w.headY() < 420) i.jump = true; if (Math.abs(p.y - 104 - w.headY()) < 190) i.swing = r() < 0.2; } }
     else if (fight && o.cookie === 'in' && p.x < w.W * 0.3) { go(w.L); if (w.cookie && w.cookie.y < p.y - 200 && p.on) i.jump = true; if (p.x < w.L + 160) i.swing = r() < 0.1; }
     else go(w.W * 0.5 + Math.sin(w.t * 0.7) * 260);
+    for (const q of o.toys) { // jump the tennis ball when it is nearly here, keep your feet down for the frisbee, step off the sprinkler
+      if (q.gone) continue; const x = q.x + (q.wait <= 0 ? (q.vx || 0) * react : 0), rel = (q.vx || 0) - p.vx, T = (p.x - x) / (rel || 1);
+      if (q.k === 'tennis' && q.wait <= 0 && T > -0.05 && T < 0.24 && p.on) i.jump = true; if (q.k === 'frisbee' && q.wait <= 0 && T > -0.1 && T < 0.75) i.stay = true; if (q.k === 'sprinkler' && Math.abs(q.x - p.x) < 85) { const e = p.x < q.x ? 'left' : 'right', n = e === 'left' ? 'right' : 'left'; if (!i[n] || Math.abs(q.x - p.x) > 40) { i[e] = true; i[n] = false; } } }
+    const d = (i.right ? 1 : 0) - (i.left ? 1 : 0); if (d && p.on) for (const q of w.props) { const a = (q.x - p.x) * d; if ((q.solid || (q.k === 'mess' && !q.flat)) && q.up <= 0 && a > 0 && a < 120 && !i.stay && p.y > GROUND - q.h + 2) i.jump = true; }
     return i;
   },
 };
 function play(bot, seed, W, check) {
-  const r = rng(seed), w = new World({ W, rand: rng(seed + 999) }), m = {}, cookies = [], peanuts = []; let hurt = 0;
+  const r = rng(seed), w = new World({ W, rand: rng(seed + 999) }), m = {}, cookies = [], peanuts = []; let hurt = 0, trips = 0;
   while (!w.over && w.t < 900) {
     w.step(DT, bot(w, r, m));
-    for (const e of w.drain()) { if (e.type === 'cookie') cookies.push(w.t); if (e.type === 'peanut') peanuts.push(w.t); if (e.type === 'hurt') hurt++; }
+    for (const e of w.drain()) { if (e.type === 'cookie') cookies.push(w.t); if (e.type === 'peanut') peanuts.push(w.t); if (e.type === 'hurt') hurt++; if (e.type === 'trip') trips++; }
     if (check) { assert(w.p.x >= w.L - 40 && w.p.x <= w.R + 1, 'x out of bounds ' + w.p.x); assert(w.p.y <= GROUND + 0.01); assert(w.p.hearts <= 3 && w.p.hearts >= 0); assert(w.meter >= 0 && w.meter < 100); assert(Number.isFinite(w.s.x + w.p.vx)); }
   }
-  return { w, cookies, peanuts, hurt };
+  return { w, cookies, peanuts, hurt, trips };
 }
 const med = (a) => a.sort((x, y) => x - y)[a.length >> 1];
 const kinds = [['stands still', bots.still], ['button masher', bots.masher], ['slow (350ms)', bots.player(0.35, false)], ['decent (250ms)', bots.player(0.25, false)], ['decent + bat', bots.player(0.25, true)], ['sharp + bat (180ms)', bots.player(0.18, true)]];
 for (const W of [1080, 1280, 1560]) {
   console.log('\nscreen width', W);
-  for (const [name, b] of kinds) { const g = []; for (let k = 0; k < 60; k++) g.push(play(b, k + 1, W, true)); const t = g.map((x) => x.w.t), by = {}; g.forEach((x) => (by[x.w.killer] = (by[x.w.killer] || 0) + 1)); console.log(name.padEnd(22), 'median', med(t).toFixed(0).padStart(4) + 's', ' best', Math.max(...t).toFixed(0).padStart(4) + 's', ' score', String(med(g.map((x) => x.w.score))).padStart(5), ' bonks', (g.reduce((a, x) => a + x.w.bonks.sebastian + x.w.bonks.cookie + x.w.bonks.peanut, 0) / g.length).toFixed(1), JSON.stringify(by)); }
+  for (const [name, b] of kinds) { const g = []; for (let k = 0; k < 60; k++) g.push(play(b, k + 1, W, true)); const t = g.map((x) => x.w.t), by = {}; g.forEach((x) => (by[x.w.killer] = (by[x.w.killer] || 0) + 1)); console.log(name.padEnd(22), 'median', med(t).toFixed(0).padStart(4) + 's', ' best', Math.max(...t).toFixed(0).padStart(4) + 's', ' score', String(med(g.map((x) => x.w.score))).padStart(5), ' bonks', (g.reduce((a, x) => a + x.w.bonks.sebastian + x.w.bonks.cookie + x.w.bonks.peanut, 0) / g.length).toFixed(1), ' trips', (g.reduce((a, x) => a + x.trips, 0) / g.length).toFixed(1), JSON.stringify(by)); }
 }
 // the timetable the design asks for: Cookie every 15 s, Peanut half as often
 { const w = new World({ W: 1280, rand: rng(5) }), c = [], p = []; w.p.inv = 1e9; while (w.t < 200) { w.p.inv = 1e9; w.step(DT, {}); for (const e of w.drain()) { if (e.type === 'cookie') c.push(w.t); if (e.type === 'peanut') p.push(w.t); } } const gap = (a) => a.slice(1).map((x, i) => x - a[i]); gap(c).forEach((g) => assert(Math.abs(g - 15) < 0.05)); gap(p).forEach((g) => assert(Math.abs(g - 30) < 0.05)); console.log('\nCookie every 15s, Peanut every 30s: ok'); }
@@ -49,3 +53,13 @@ console.log('cover: ok');
 { const w = new World({ W: 1280, rand: rng(3) }); w.props = []; w.s.st = 'dizzy'; w.s.k = -99; w.p.x = w.R; w.p.inv = 99; w.fire('cookie', { x: 90, y: 300 }); let n = 0, pop = false, turned = false; for (let i = 0; i < 1500 && !pop; i++) { w.step(DT, {}); if (w.balls[0]) { assert(w.balls[0].y <= GROUND - w.balls[0].r + 0.01); turned = turned || w.balls[0].vx < 0; } w.drain().forEach((e) => { if (e.type === 'bounce') n++; if (e.type === 'ball-pop') pop = true; }); } assert(pop && turned && n === 6, n + ' bounces'); console.log('bouncing breath: ok'); }
 // batting it back at a dog counts as a bonk
 { const w = new World({ W: 1280, rand: rng(3) }); w.props = []; w.s.st = 'dizzy'; w.s.k = -99; w.p.x = 500; w.p.dir = -1; w.cookie = { st: 'blow', k: -9, show: 1, y: 420, side: -1, x: 96 }; w.balls.push({ x: 420, y: 520, vx: 300, vy: 0, r: 44, left: 5, sq: 0, a: 0, k: 0, safe: 0 }); w.step(DT, { swing: true }); for (let i = 0; i < 120; i++) w.step(DT, {}); assert.equal(w.bonks.cookie, 1); assert.equal(w.p.hearts, 3); assert.equal(w.bonus, TUNE.batted + TUNE.points.cookie); console.log('home run: ok'); }
+// solid things block him until he jumps; every layout has some, and nothing in a layout overlaps
+{ for (let n = 0; n < 6; n++) for (const W of [1100, 1280, 1800]) { const w = new World({ W, rand: rng(3) }), q = w.make(n, true); assert(q.some((x) => x.solid) && q.some((x) => x.k === 'mess')); for (let i = 1; i < q.length; i++) assert(q[i].x - q[i].w / 2 > q[i - 1].x + q[i - 1].w / 2 - 14, 'layout ' + n + ' too tight at ' + W); assert(q[0].x - q[0].w / 2 > w.L - 30 && q[q.length - 1].x + q[q.length - 1].w / 2 < w.R + 30, 'layout ' + n + ' off the edge at ' + W); } }
+for (const k of ['hydrant', 'hurdle']) { const w = new World({ W: 1280, rand: rng(3) }); w.s.st = 'dizzy'; w.s.k = -99; w.props = [0, 1, 2].flatMap((n) => w.make(n, true)).filter((q) => q.k === k).slice(0, 1); w.props[0].x = 700; w.p.x = 500; w.nextToy = 999; for (let i = 0; i < 200; i++) w.step(DT, { right: true }); assert(w.p.x < 700, 'ran through the ' + k); let j = 0; for (let i = 0; i < 200; i++) w.step(DT, { right: true, jump: !j++ }); assert(w.p.x > 760, 'could not jump the ' + k); } console.log('things to jump: ok');
+// a tennis ball, a frisbee, a sprinkler and a mess all trip him, and none of them costs a heart
+{ const mk = () => { const w = new World({ W: 1280, rand: rng(3) }); w.s.st = 'dizzy'; w.s.k = -99; w.props = []; w.p.x = 600; w.nextToy = 999; return w; }, run = (w, inp) => { let n = 0; for (let i = 0; i < 260; i++) { w.step(DT, inp ? inp(w, i) : {}); w.drain().forEach((e) => { if (e.type === 'trip') n++; }); } assert.equal(w.p.hearts, 3); return n; };
+  const ball = (w) => w.toys.push({ k: 'tennis', side: 1, x: 900, y: 600, vx: -400, vy: 0, r: 30, a: 0, t: 0, wait: 0 }), fr = (w) => w.toys.push({ k: 'frisbee', side: 1, x: 800, y: 398, y0: 398, vx: -500, vy: 0, r: 46, a: 0, t: 0, wait: 0 });
+  let w = mk(); ball(w); assert.equal(run(w), 1); w = mk(); ball(w); assert.equal(run(w, (q) => ({ jump: q.p.on && q.toys[0] && q.toys[0].x < 730 && q.toys[0].x > 600 })), 0); w = mk(); ball(w); run(w, (q, i) => ({ right: i < 3, swing: q.toys[0] && !q.toys[0].gone && q.toys[0].x < 720 })); assert.equal(w.bonus, TUNE.swat);
+  w = mk(); fr(w); assert.equal(run(w), 0); w = mk(); fr(w); assert.equal(run(w, (q, i) => ({ jump: i === 10 })), 1); w = mk(); w.toys.push({ k: 'sprinkler', side: 0, x: 600, y: GROUND, h: 0, t: 0, wait: 0.1 }); assert.equal(run(w), 1); w = mk(); w.props = w.make(0, true).filter((q) => q.k === 'mess'); w.props[0].x = 700; assert.equal(run(w, () => ({ right: true })), 1); console.log('tennis ball, frisbee, sprinkler, mess: ok'); }
+// how long you have to get out from under a bite, against how long it takes him to run clear
+for (const d of [0, 1]) { const w = new World({ W: 1280, rand: rng(3) }); w.t = d * TUNE.ramp; const warn = w.T('windup') * (1 - TUNE.lockOn) + TUNE.lunge, half = w.T('biteHalf') + 16, v = TUNE.run, esc = v / 7600 / 2 + half / v; console.log(d ? 'bite at full difficulty:' : 'bite at the start:', 'warning', warn.toFixed(2) + 's, needs', esc.toFixed(2) + 's, so', (warn - esc).toFixed(2) + 's to react'); assert(warn - esc > 0.4); }

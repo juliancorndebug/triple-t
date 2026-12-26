@@ -135,6 +135,8 @@
     bench: { w: 214, h: 80, cover: null, box: [-130, -140, 130, 20] },
     tire: { w: 180, h: 208, cover: null, box: [-115, -240, 115, 20] },
     tower: { w: 170, h: 200, cover: [160, 200], box: [-115, -285, 115, 22] },
+    hurdle: { w: 106, h: 66, cover: null, box: [-80, -100, 80, 20] },
+    mess: { w: 66, h: 40, cover: null, box: [-60, -76, 60, 20] },
   };
   const plank = (c, r, x, y, w, h, col) => { blob(c, r, [[x, y], [x + w * 0.5, y + 1], [x + w, y], [x + w, y + h * 0.5], [x + w, y + h], [x + w * 0.5, y + h - 1], [x, y + h], [x, y + h * 0.5]], { fill: col, lw: 5, w: 1.4 }); };
   const box = (c, r, x, y, w, h, col, lw) => { c.beginPath(); const j = () => (r() - 0.5) * 2; c.moveTo(x + j(), y + j()); c.lineTo(x + w + j(), y + j()); c.lineTo(x + w + j(), y + h + j()); c.lineTo(x + j(), y + h + j()); c.closePath(); c.fillStyle = col; c.fill(); if (lw !== 0) { c.lineWidth = lw || 5; c.lineJoin = 'round'; c.strokeStyle = INK; c.stroke(); } };
@@ -148,6 +150,14 @@
       blob(c, r, [[-7, -97], [7, -97], [6, -106], [-6, -106]], { fill: '#f2c14b', lw: 4 });
       for (const s of [-1, 1]) blob(c, r, [[s * 22, -56], [s * 37, -58], [s * 39, -38], [s * 22, -38]], { fill: '#f2c14b', lw: 4.6 });
       oval(c, r, 0, -44, 13, 13, { fill: '#f2c14b', lw: 5 }); oval(c, r, 0, -44, 5, 5, { fill: INK, lw: 0 });
+    },
+    hurdle(c, r) { // the little agility jump
+      for (const y of [-62, -34]) { box(c, r, -44, y, 88, 13, '#fff6d8'); for (let i = 0; i < 3; i++) box(c, r, -36 + i * 29, y, 15, 13, '#3f7fb0', 3); }
+      for (const s of [-1, 1]) { box(c, r, s * 49 - 7, -80, 14, 82, '#d8432f'); box(c, r, s * 49 - 7, -56, 14, 16, '#fff6d8', 3); box(c, r, s * 49 - 7, -26, 14, 14, '#fff6d8', 3); box(c, r, s * 49 - 20, -4, 40, 9, '#8d2a21'); oval(c, r, s * 49, -84, 8, 8, { fill: '#f0c04c', lw: 4.4 }); }
+    },
+    mess(c, r) { // somebody did not clean up
+      blob(c, r, [[-34, 2], [-29, -13], [0, -17], [29, -13], [34, 2], [18, 8], [-18, 8]], { fill: '#8a5a33', lw: 5 }); blob(c, r, [[-24, -14], [-18, -29], [0, -33], [18, -29], [24, -14], [10, -8], [-10, -8]], { fill: '#8a5a33', lw: 5 }); blob(c, r, [[-13, -30], [-6, -45], [8, -58], [7, -47], [14, -38], [12, -29], [0, -24]], { fill: '#8a5a33', lw: 5 });
+      c.globalAlpha = 0.5; oval(c, r, -13, -22, 5, 3, { fill: '#c99663', lw: 0 }); c.globalAlpha = 1; for (const s of [-1, 1]) line(c, r, [[s * 30, -34], [s * 35, -44], [s * 29, -53], [s * 34, -63]], { lw: 4, ink: '#6f9a2c' });
     },
     tunnel(c, r) {
       const cols = ['#3f7fb0', '#f0c04c']; for (let i = 6; i >= 0; i--) { const x = -92 + i * 28; blob(c, r, [[x - 18, 2], [x - 22, -56], [x - 10, -108], [x + 12, -114], [x + 34, -106], [x + 42, -56], [x + 38, 2]], { fill: cols[i % 2], lw: 5 }); }

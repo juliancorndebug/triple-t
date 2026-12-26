@@ -36,12 +36,13 @@
   <canvas id="cv"></canvas>
 
   <div id="pads" hidden>
-    <div id="hintL" class="hint" aria-hidden="true"><svg viewBox="0 0 60 60"><path d="M40 10 L16 30 L40 50Z"/></svg>run left</div>
-    <div id="hintR" class="hint" aria-hidden="true">run right<svg viewBox="0 0 60 60"><path d="M20 10 L44 30 L20 50Z"/></svg></div>
     <div id="swing" class="pad" role="button" aria-label="Swing the bat"><svg viewBox="0 0 60 60" aria-hidden="true"><path d="M11 49 L17 43 M17 43 L38 18 Q45 8 51 11 Q55 16 45 24 L20 46Z"/></svg><b>Swing</b></div>
     <div id="jump" class="pad" role="button" aria-label="Jump"><b>JUMP</b></div>
+    <div id="dpad" class="pad" role="group" aria-label="Run left or right"><svg viewBox="0 0 60 60" aria-hidden="true"><path d="M42 8 L12 30 L42 52Z"/></svg><svg viewBox="0 0 60 60" aria-hidden="true"><path d="M18 8 L48 30 L18 52Z"/></svg></div>
     <button id="pauseBtn" class="round" type="button" aria-label="Pause"><i></i><i></i></button>
   </div>
+
+  <button id="skipBtn" class="btn paper" type="button" hidden>Skip</button>
 
   <section id="home" class="screen">
     <div class="home-menu">
@@ -55,10 +56,10 @@
   <section id="rules" class="screen dim">
     <h2>The rules</h2>
     <div class="cards">
-      <article><canvas data-art="run"></canvas><div><h3>Run and jump</h3><p>Hold the left or right side of the screen to run. Tap JUMP, and tap again in the air to go higher.</p></div></article>
+      <article><canvas data-art="run"></canvas><div><h3>Run and jump</h3><p>Run with the arrows on the right. JUMP is on the left. Tap it again in the air to go even higher.</p></div></article>
       <article><canvas data-art="bat"></canvas><div><h3>Swing the bat</h3><p>Bonk any dog to stop them. You score points and fill your heart meter. At 100% you get a heart back.</p></div></article>
-      <article><canvas data-art="live"></canvas><div><h3>Stay alive</h3><p>You have 3 hearts. Every second you last is worth 10 points, and it only gets harder.</p></div></article>
-      <article><canvas data-art="seb"></canvas><div><h3>Sebastian bites</h3><p>He looks both ways, then chomps. If he is wearing his bowl, your bat just goes clang.</p></div></article>
+      <article><canvas data-art="live"></canvas><div><h3>Stay alive</h3><p>You have 3 hearts, and only the dogs can take them. Balls, frisbees and puddles of who knows what just trip you up.</p></div></article>
+      <article><canvas data-art="seb"></canvas><div><h3>Sebastian bites</h3><p>He looks both ways, then picks a spot. When the ring turns red, run! A bowl on his head stops your bat.</p></div></article>
       <article><canvas data-art="cookie"></canvas><div><h3>Cookie's breath</h3><p>She sneaks in from the left. Dodge the ball or bat it back. A hit makes you sick and slow for a while.</p></div></article>
       <article><canvas data-art="peanut"></canvas><div><h3>Peanut's bark</h3><p>She pops in from the right. Hide on the left side of something tall, or go flying.</p></div></article>
     </div>
@@ -104,6 +105,7 @@
 <script src="js/art-friends.js"></script>
 <script src="js/art-fx.js"></script>
 <script src="js/render.js"></script>
+<script src="js/intro.js"></script>
 <script src="js/sfx-map.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/game.js"></script>
