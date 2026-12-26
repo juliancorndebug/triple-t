@@ -153,9 +153,9 @@
       return o;
     }
     seb(c, w, f, hd, headless, gy) {
-      const s = w.s, face = Math.abs(s.face) < 0.2 ? 0.2 * (s.face < 0 ? -1 : 1) : s.face, bx = s.x + 70 * face, bob = ['smug', 'dizzy', 'title', 'flop'].includes(s.st) ? Math.sin(this.t * (s.st === 'smug' ? 17 : 5)) * 3 : 0;
+      const s = w.s, face = Math.abs(s.face) < 0.2 ? 0.2 * (s.face < 0 ? -1 : 1) : s.face, bx = s.x + 70 * face, bob = ['smug', 'dizzy', 'title', 'flop', 'watch'].includes(s.st) ? Math.sin(this.t * (s.st === 'smug' ? 17 : 5)) * 3 : 0;
       c.save(); c.translate(bx, SEB_Y - gy * 0.4 + this.rise + (s.air || 0)); c.scale(face, 1);
-      const walk = s.x * 0.026 * (s.face > 0 ? -1 : 1), sq = s.st === 'windup' ? -0.25 : s.st === 'stuck' ? 0.55 : s.st === 'flop' ? 0.7 : s.st === 'leap' ? -0.4 : 0.04 * Math.sin(this.t * 4);
+      const walk = s.x * 0.026 * (s.face > 0 ? -1 : 1), sq = s.st === 'windup' ? -0.25 : s.st === 'stuck' ? 0.55 : s.st === 'flop' || (s.st === 'watch' && !s.moving) ? 0.7 : s.st === 'leap' ? -0.4 : 0.04 * Math.sin(this.t * 4);
       T3.Sebastian.draw(c, Object.assign({}, hd, { walk, moving: s.moving, squash: sq, headless, hx: hd.shakeX || 0, hy: w.headY() - 258 + bob }));
       if (!headless && (s.helmet > 0)) { c.translate(T3.Sebastian.HEAD.x + (hd.shakeX || 0), T3.Sebastian.HEAD.y + w.headY() - 258 + bob - 96 - this.helmet * 160); c.rotate(-0.05 + Math.sin(this.t * 9) * 0.02 + this.helmet * 0.6); Fx.bowl(c, rng(800 + f % 3), face < 0 ? -1 : 1); }
       c.restore();
@@ -243,7 +243,6 @@
       shape(); c.lineWidth = 9; c.lineJoin = 'round'; c.strokeStyle = INK; c.stroke(); c.fillStyle = '#fbf1d8'; c.fill(); c.save(); shape(); c.clip(); c.fillStyle = this.pop > 0 && (t * 16 | 0) % 2 ? '#fff' : '#e8534a'; c.fillRect(mx - 6, my - 22, (mw + 12) * (this.pop > 0 ? 1 : w.heal() ? w.meter / 100 : 0), 44); c.restore();
       c.font = '26px Ranchers, serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineWidth = 6; c.strokeStyle = INK; const label = w.heal() ? w.meter + '%' : 'BEAT THE PACK'; c.strokeText(label, mx + mw / 2, my + 2); c.fillStyle = '#fffaf0'; c.fillText(label, mx + mw / 2, my + 2);
       if (p.sick > 0) { c.save(); c.translate(x0 + 268, y0 + 36); c.rotate(Math.sin(t * 6) * 0.12); c.scale(0.86, 0.86); Fx.poop(c, f); c.restore(); c.lineWidth = 7; c.strokeStyle = '#25380f'; c.beginPath(); c.arc(x0 + 268, y0 + 34, 43, 0, 7); c.stroke(); c.lineWidth = 5; c.strokeStyle = '#c9ea4e'; c.beginPath(); c.arc(x0 + 268, y0 + 34, 43, -1.57, -1.57 + 6.283 * p.sick / TUNE.sickFor); c.stroke(); }
-      if (w.practice) { c.save(); c.translate(this.W / 2, y0 + 108); Fx.lettering(c, 'PRACTICE', 28, '#a9def5'); c.restore(); }
       // score and clock, top middle
       c.save(); c.translate(this.W / 2, y0 + 26); Fx.lettering(c, w.score.toLocaleString('en-US'), 62, '#fff3cf'); c.translate(0, 46); const m = Math.floor(w.t / 60), sec = Math.floor(w.t % 60); if (this.rankK < 2.4) { const q = T3.TITLES[this.rank], z = ease.back(Math.min(1, this.rankK / 0.25)); c.translate(0, 6); c.scale(z, z); Fx.lettering(c, q.name.toUpperCase() + '!', 42, q.col); } else Fx.lettering(c, m + ':' + String(sec).padStart(2, '0'), 32, '#ffce54'); c.restore();
     }

@@ -74,11 +74,20 @@ for (const d of [0, 1]) { const w = new World({ W: 1280, rand: rng(3) }); w.t = 
   for (const k of ['tennis', 'frisbee', 'sprinkler']) assert(at[k] >= TUNE.arrive[k] && at[k] < TUNE.arrive[k] + 32, k + ' at ' + at[k]); assert(at.mess >= TUNE.arrive.mess && at.mess < 65, 'mess at ' + at.mess); const T = Object.values(at).sort((a, b) => a - b); assert(T[0] > 20, 'something turned up too soon'); if (seed === 1) console.log('new things arrive:', Object.entries(at).map(([k, t]) => k + ' ' + t.toFixed(0) + 's').join(', ')); } }
 }
 
-/* ---------------- the pack fight */
-// the same players, dropped in just before fight number n: how often they win, how long it takes and what it costs them
-function packs() { for (const n of (process.argv[3] || '1,2,3,4,7,10').split(',').map(Number)) for (const [name, b] of [kinds[4], kinds[5], ['clumsy + bat (350ms)', bots.player(0.35, true)]]) {
+/* ---------------- the boss fights */
+// which fight comes when: three dogs at every 10,000 and two mini fights in between. The bonus grows about as fast as it does for a very good player
+{ const { soloAt } = require('../js/world.js'), order = [[5000, 'cookie'], [7500, 'peanut'], [10000, null], [15000, 'sebastian'], [17500, 'cookie'], [20000, null], [25000, 'peanut'], [27500, 'sebastian'], [30000, null], [35000, 'cookie']];
+  for (const [m, who] of order) assert.equal(soloAt(m), who);
+  const w = new World({ W: 1560 / ZOOM, rand: rng(4) }), seen = []; w.t = 100; w.bonus = 3900; w.p.x = w.R; for (let i = 0; i < 120 * 1500 && seen.length < order.length; i++) { w.p.inv = 9; w.p.hearts = 2; w.step(DT, {}); for (const e of w.drain()) { if (e.type === 'pack-gear') seen.push([w.mark, e.solo]); if (e.type === 'pack-won') assert.equal(w.p.hearts, e.solo && w.packs >= 3 ? 2 : 3); } if (w.pack && w.pack.st === 'fight' && w.pack.k > 1) for (const d of ['sebastian', 'cookie', 'peanut']) while (w.pack && w.pack.hp[d] > 0) w.packHit(d); if (!w.pack && !w.calling && i % 3 === 0) w.bonus += 1; }
+  assert.deepEqual(seen, order, 'the fights came in the wrong order'); if (process.argv[2] !== 'pack') console.log('fights turn up in order:', seen.map(([m, q]) => m + ' ' + (q || 'ALL')).join(', ')); }
+
+// start a moment before the fight at a score
+function dropIn(w, at) { w.t = Math.min(TUNE.ramp, at / 40); w.mark = at; w.packs = Math.ceil(at / 10000) - 1; w.bonus = at - w.t * TUNE.perSecond - 25; w.met = new Set(Object.keys(TUNE.arrive)); w.nextCookie = w.nextPeanut = w.nextToy = 1e9; w.s.gap = 9; }
+
+// the same players, dropped in just before the fight at score n: how often they win, how long it takes and what it costs them
+function packs() { for (const n of (process.argv[3] || '5000,7500,10000,15000,20000,30000,40000,45000,70000,100000').split(',').map(Number)) for (const [name, b] of [kinds[4], kinds[5], ['clumsy + bat (350ms)', bots.player(0.35, true)]]) {
   let wins = 0, hurt = 0, time = 0, by = {}; const N = 80; for (let seed = 1; seed <= N; seed++) {
-    const r = rng(seed), w = new World({ W: 1560 / ZOOM, rand: rng(seed + 50) }), m = {}; w.tryPack(n); let at = 0, won = false; while (!w.over && !won && w.t < 700) { w.step(DT, b(w, r, m)); for (const e of w.drain()) { if (e.type === 'pack-fight') at = w.t; if (e.type === 'hurt') { hurt++; by[e.by] = (by[e.by] || 0) + 1; } if (e.type === 'pack-won') won = true; } assert(Number.isFinite(w.s.x + w.p.x + w.p.vx)); assert(w.t < 690, 'fight ' + n + ' never ended: ' + (w.pack && w.pack.mv + w.pack.ph)); }
+    const r = rng(seed), w = new World({ W: 1560 / ZOOM, rand: rng(seed + 50) }), m = {}; dropIn(w, n); let at = 0, won = false; while (!w.over && !won && w.t < 700) { w.step(DT, b(w, r, m)); for (const e of w.drain()) { if (e.type === 'pack-fight') at = w.t; if (e.type === 'hurt') { hurt++; by[e.by] = (by[e.by] || 0) + 1; } if (e.type === 'pack-won') won = true; } assert(Number.isFinite(w.s.x + w.p.x + w.p.vx)); assert(w.t < 690, 'fight ' + n + ' never ended: ' + (w.pack && w.pack.mv + w.pack.ph)); }
     if (won) { wins++; time += w.t - at; }
   }
   console.log('fight', n, name.padEnd(20), 'wins', String(Math.round(wins / N * 100)).padStart(3) + '%', ' lasts', wins ? (time / wins).toFixed(0) + 's' : '-', ' hearts lost', (hurt / N).toFixed(1), JSON.stringify(by));

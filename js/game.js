@@ -5,7 +5,6 @@
   T3.calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const store = { get(k, d) { try { const v = localStorage.getItem('triplet.' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem('triplet.' + k, JSON.stringify(v)); } catch (e) {} } };
   const view = new T3.View($('cv')), stage = $('stage');
-  const practice = Math.min(20, Math.max(0, Math.floor(+new URLSearchParams(location.search).get('pack')) || 0)); // ...github.io/triple-t/?pack=1 goes straight to the first pack fight, to try it out. Scores from practice are never saved
   let world, state = 'turn', W = 1280, U = 1, rot = false, built = false, raf = 0, last = 0, acc = 0, titleT = 0, overT = 0, introT = 0, seen = store.get('rules', false), firstRun = true, box = { l: 0, t: 0, w: 1, h: 1 };
 
   /* ---------------------------------------------------------------- fitting the screen
@@ -66,8 +65,8 @@
   }
   function fight() {
     Online.load(); // so we know what it takes to get on the list
-    T3.Intro.finish(view); A.tempo(1); world.reset(); world.p.x = world.s.x = (world.L + world.R) / 2; world.props = world.make(0); if (practice) world.tryPack(practice); clearInput(); show('play'); acc = 0;
-    view.warn('READY?', firstRun ? 'Watch his eyes' : 'Here he comes', 0, '#ffce54'); view.banner.life = 1.5; setTimeout(() => { if (state === 'play' && !practice && world.t < 4) { view.banner = null; view.say('GOOD LUCK, LOG!', world.W / 2, 250, 88, '#fff6d8', { edge: '#c8321f', life: 1.1 }); } }, 1500);
+    T3.Intro.finish(view); A.tempo(1); world.reset(); world.p.x = world.s.x = (world.L + world.R) / 2; world.props = world.make(0); clearInput(); show('play'); acc = 0;
+    view.warn('READY?', firstRun ? 'Watch his eyes' : 'Here he comes', 0, '#ffce54'); view.banner.life = 1.5; setTimeout(() => { if (state === 'play' && world.t < 4) { view.banner = null; view.say('GOOD LUCK, LOG!', world.W / 2, 250, 88, '#fff6d8', { edge: '#c8321f', life: 1.1 }); } }, 1500);
     firstRun = false;
   }
   function pause() { if (state !== 'play') return; clearInput(); show('paused'); A.muffle(true); A.level(0.5); A.play('snore', { gain: 0.8 }); }
@@ -98,7 +97,6 @@
   function gameOver() {
     const w = world, k = w.killer, b = runs(), s = w.score; $('overTitle').textContent = { sebastian: 'Chomped!', cookie: 'Out cold from the smell!', peanut: 'Barked right out of the park!', pack: 'The pack got you!' }[k]; const q = QUIPS[k]; $('quip').textContent = '“' + q[(Math.random() * q.length) | 0] + '”';
     $('rScore').textContent = fmt(s); $('rTime').textContent = clock(w.t); $('rBonks').textContent = w.bonks.sebastian + w.bonks.cookie + w.bonks.peanut; portrait(k); verdict(s); mine = -1; const at = b.findIndex((r) => s > r.s), rank = at < 0 ? b.length : at; A.sick(false);
-    if (w.practice) { $('quip').textContent = 'That was practice, so this score is not saved.'; show('over'); return; }
     if (s > 0 && (rank < 10 || Online.beats(s))) { pending = { s, t: w.t, rank }; $('entryNote').textContent = ''; name = store.get('name', ''); if (typeof name !== 'string') name = ''; slots(); show('entry'); A.play('win'); view.stars(W / 2, 300, 16, 520); } else { show('over'); }
   }
   // two lists: everyone's top ten (when the shared leaderboard is set up) and the ones on this device
@@ -161,12 +159,12 @@
       case 'peanut-dizzy': case 'cookie-dizzy': break; case 'wall': P('splat'); buzz(120); break; case 'heart': case 'spare': A.play('heart'); break; case 'shuffle': A.play('shuffle', { gain: 0.7 }); break; case 'prop': P('drop', { gain: 0.7 }); break; case 'helmet': P('clang', { rate: 1.25, gain: 0.5 }); break;
       case 'bump': P('drop', { gain: 0.45, rate: 1.2 }); break; case 'hop': P('tock', { gain: 0.4 }); break; case 'frisbee-go': P('whirr', { gain: 0.7 }); break; case 'sprinkler-go': P('spray', { gain: 0.6 }); break; case 'swat': P('bonk', { rate: 1.45, gain: 0.5 }); break;
       case 'trip': P(e.by === 'mess' ? 'squelch' : 'bonk', { gain: 0.55, rate: 0.85 }); P('slip', { gain: 0.6, delay: 0.05 }); buzz(40); break;
-      case 'pack-gear': A.level(0.45); A.play('birds', { pan, gain: 0.8 }); A.play('birds', { pan, gain: 0.7, delay: 1.3 }); break;
+      case 'pack-gear': A.level(e.solo ? 0.6 : 0.45); if (!e.solo) { A.play('birds', { pan, gain: 0.8 }); A.play('birds', { pan, gain: 0.7, delay: 1.3 }); } else A.play('alarm', { gain: 0.45 }); break;
       case 'cue': if (e.what === 'growl') P('growl', { gain: 1 }); else if (e.what === 'woof') P('woof1', { rate: 0.86, gain: 0.9 }); else if (e.what === 'cookie') P('woof2', { rate: 0.9, gain: 0.9 }); else if (e.what === 'peanut') P('woof3', { gain: 0.9 }); else { P('growl2', { gain: 0.9 }); A.play('ready', { gain: 0.5 }); } break;
       case 'pack-fight': A.level(1); A.tempo(1.07); A.play('clang', { gain: 0.6 }); buzz([40, 40, 80]); break; case 'move': A.play('glance2', { gain: 0.8 }); break;
       case 'yap': P('woof3', { rate: 1.1 }); P('bonk', { rate: 1.3, gain: 0.5 }); break; case 'howl': A.play('howl', { gain: 0.9 }); buzz([40, 40, 40, 40, 40]); break; case 'wave': P('swing', { rate: 0.6, gain: 0.7 }); break;
       case 'leap': P('jump2', { rate: 0.6, gain: 0.7 }); break; case 'pile-fall': A.play('slip', { rate: 0.9, gain: 0.7 }); break; case 'whump': A.play('whump'); buzz(300); break;
-      case 'pack-hit': if (e.left <= 0) A.play('heart', { delay: 0.25, gain: 0.6 }); break; case 'pack-won': A.level(0.4); A.tempo(1); A.play('win'); for (const [d, r] of [[0.9, 1], [1.5, 1.15], [2.1, 0.9], [2.7, 1.1]]) A.play('lick', { delay: d, rate: r, gain: 0.7 }); break; case 'pack-end': A.level(1); break;
+      case 'pack-hit': if (e.left <= 0) A.play('heart', { delay: 0.25, gain: 0.6 }); break; case 'pack-won': A.tempo(1); if (e.solo) { A.play('heart'); A.play('lick', { delay: 0.7, gain: 0.8 }); A.play('lick', { delay: 1.3, rate: 1.15, gain: 0.7 }); break; } A.level(0.4); A.play('win'); for (const [d, r] of [[0.9, 1], [1.5, 1.15], [2.1, 0.9], [2.7, 1.1]]) A.play('lick', { delay: d, rate: r, gain: 0.7 }); break; case 'pack-end': A.level(1); break;
       case 'over': A.tempo(1); A.music(null, { fade: 0.05 }); A.play('lose', { delay: 0.35 }); break;
     }
   }
@@ -186,6 +184,7 @@
     } else if (state === 'intro') {
       introT += dt; if (T3.Intro.step(introT, world, view, A.play)) fight(); view.update(dt, world);
     } else if (state !== 'paused') { if (world.s.st === 'title') world.s.k += dt; view.title = ['home'].includes(state) ? Math.min(1, view.title + dt * 2.2) : 0; view.update(dt, world); }
+    else if (view.irisTo === 0) view.iris = Math.max(0, view.iris - dt * 2.1); // Quit: nothing moves while paused, but the picture still has to close
     if (state === 'rules') return; view.nap = state === 'paused' ? (view.nap || 0) + dt : 0; view.draw(world);
   }
 

@@ -1,11 +1,13 @@
-/* pack.js: the pack fight. Every 10,000 points Sebastian calls Cookie and Peanut and all three dogs team up.
+/* pack.js: the boss fights. Every 10,000 points Sebastian calls Cookie and Peanut and all three dogs team up.
+   In between, from 5,000 on, there is a mini fight against one of them every 2,500 points.
    These are only the rules, like world.js. The drawing is in pack-art.js. */
 (function (root) {
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), DOGS = ['sebastian', 'cookie', 'peanut'];
 
   // Everything you might want to tweak. n is which fight it is: 1 at 10,000 points, 2 at 20,000 and so on.
   const PACK = {
-    every: 10000, prize: 2500,
+    first: 5000, step: 2500, every: 10000,                               // the first fight, how far apart they are, and which of them are the big ones
+    prize: 2500, mini: { prize: 500, order: ['cookie', 'peanut', 'sebastian'], bonks: (n) => (n < 4 ? 2 : 3), breather: 25 }, // a mini fight gives this many points and one heart
     bonks: (n) => (n === 1 ? 2 : 3),                                    // how many bonks each dog takes
     haste: (n) => (n === 1 ? 0.93 : Math.min(1.9, Math.pow(1.15, n - 2))), // how fast the dogs are. Each fight is 15% faster than the last. Triple T always runs at the same speed
     rest: (n) => (n === 1 ? 3.1 : Math.max(2.4, 3 - (n - 2) * 0.2)),     // seconds they sit panting after each move: the time to bonk them
@@ -28,6 +30,15 @@
     if (n === 3) return [['birds', 'THE PACK IS BACK!', quick, 3.2], ['all', 'BONK EACH DOG 3 TIMES', 'Do that and you win', 2.4], ['pile', 'NEW: THE DOGPILE', 'Run to the green gap', 3], ['heart', 'BONKS GIVE NO MORE HEARTS', 'Beat the pack to get them all back', 3]];
     return [['birds', 'PACK FIGHT NUMBER ' + n, quick, 3.2], ['all', 'BONK EACH DOG 3 TIMES', 'Win to get your hearts back', 2.8]];
   }
+  const SOLO = {
+    cookie: ['mini-cookie', "COOKIE'S GOT GAS!", 'Dodge the ball, then bonk her', 3.2],
+    peanut: ['mini-peanut', 'PEANUT WANTS A WORD!', 'Hide from the bark, then bonk her', 3.2],
+    sebastian: ['mini-sebastian', 'SEBASTIAN IS HUNGRY!', 'Dodge every bite, then bonk him', 3.2],
+  };
+  // is there a fight at this score? Not right after a pack fight: its prize alone is worth 2,500, so the park gets a breather
+  const fightAt = (mark) => mark >= PACK.first && (mark % PACK.every !== PACK.step);
+  // which dog is up at this score? null when it is all three
+  const soloAt = (mark) => { if (mark % PACK.every === 0) return null; let i = -1; for (let m = PACK.first; m <= mark; m += PACK.step) if (m % PACK.every && fightAt(m)) i++; return PACK.mini.order[i % 3]; };
   // what the dogs do during the scene: share of the time after the first card, and the cue
   const CUES = [[0, 'growl'], [0.26, 'woof'], [0.33, 'woof'], [0.42, 'cookie'], [0.6, 'woof'], [0.7, 'peanut'], [0.9, 'ready']];
 
@@ -38,7 +49,7 @@
       if (k.ph === 0) { if (k.mk > 1.2) { k.shot = 0; if (w.awake(c)) { c.st = 'inhale'; c.k = 0; w.emit('cookie-inhale', { x: c.x, y: c.y }); k.go(1); } else k.go(2); } }
       else if (k.ph === 1) { if (!w.awake(c)) k.go(2); else if (k.mk > 1) { blow(); k.go(2); } }
       else if (k.ph === 2) {
-        if (k.shot && k.shot < PACK.balls(k.n) && k.mk > 1.5 && w.awake(c)) blow(); if (c && c.st === 'blow' && c.k > 0.8) { c.st = 'tired'; c.k = 0; } if (q && q.st === 'blow' && q.k > 0.6) { q.st = 'in'; q.k = 0; }
+        if (k.shot && k.shot < (k.solo ? 1 : PACK.balls(k.n)) && k.mk > 1.5 && w.awake(c)) blow(); if (c && c.st === 'blow' && c.k > 0.8) { c.st = 'tired'; c.k = 0; } if (q && q.st === 'blow' && q.k > 0.6) { q.st = 'in'; q.k = 0; }
         if (k.n >= PACK.combos.fetch && !k.extra && k.mk > 1.6) { k.extra = true; w.chomp(k.n > 5 ? 1 : 0); }
         if (k.mk > 15) w.balls = []; if (!w.balls.length) { w.tire(); k.go(3); }
       } else if (k.mk > PACK.rest(k.n)) w.leave();
@@ -49,7 +60,7 @@
       else if (k.ph === 1) { if (!w.awake(q)) k.go(2); else if (k.mk > 1.25) { q.st = 'blow'; q.k = 0; w.emit('peanut-blow', { x: q.x, y: q.y }); w.fire('peanut', q); k.go(2); } }
       else if (k.ph === 2) {
         if (k.mk < 0.3 || w.barks.some((b) => b.x > p.x - 140) || p.knocked) return; if (q && q.st === 'blow') { q.st = 'tired'; q.k = 0; }
-        w.chomp(PACK.bites(k.n) - 1 + (k.hp.peanut > 0 ? 0 : 1)); k.go(3);
+        w.chomp(PACK.bites(k.n) - 1 + (k.hp.peanut > 0 ? 0 : 1) + (k.solo ? 1 : 0)); k.go(3);
       } else if (k.ph === 3) { if (!['windup', 'lunge', 'stuck', 'rise'].includes(s.st)) { w.tire(); k.go(4); } }
       else if (k.mk > PACK.rest(k.n)) w.leave();
     },
@@ -86,8 +97,8 @@
   };
 
   const methods = {
-    packReset() { this.pack = null; this.packs = 0; this.packAt = 0; this.calling = false; this.waves = []; this.s.air = 0; this.practice = false; },
-    heal() { return PACK.heal(this.pack && this.pack.n >= 3 ? 3 : this.packs); }, // from the third fight on, bonks give no hearts
+    packReset() { this.pack = null; this.packs = 0; this.packAt = 0; this.mark = PACK.first; this.calling = false; this.waves = []; this.s.air = 0; },
+    heal() { return PACK.heal(this.pack && !this.pack.solo && this.pack.n >= 3 ? 3 : this.packs); }, // from the third fight on, bonks give no hearts
     awake(g) { return !!g && !['dizzy', 'out', 'down', 'kiss', 'leap'].includes(g.st); },
     // can he be bonked right now?
     open(who) {
@@ -98,14 +109,14 @@
     /* Is it time? Then let whatever is going on finish first. */
     packCheck() {
       if (this.pack || this.over) return; const s = this.s, p = this.p;
-      if (!this.calling) { if (this.score >= PACK.every * (this.packs + 1) && this.t >= this.packAt) { this.calling = true; this.nextCookie = this.nextPeanut = this.nextToy = 1e9; } return; }
+      if (!this.calling) { if (this.score >= this.mark && this.t >= this.packAt) { this.calling = true; this.nextCookie = this.nextPeanut = this.nextToy = 1e9; } return; }
       if (this.cookie || this.peanut || this.barks.length || p.knocked || p.trip > 0 || !['pace', 'smug'].includes(s.st)) return;
-      const n = this.packs + 1, list = cards(n); for (const b of this.balls) this.emit('ball-pop', { x: b.x, y: b.y }); this.balls = []; this.toys = []; this.waves = []; this.calling = false; p.sick = Math.min(p.sick, 0.6);
-      this.emit('shuffle', { props: this.props.map((q) => ({ x: q.x, h: q.h })) }); this.shuffleAt = 1e9; this.props = this.furnish(PACK.park);
-      const k = this.pack = { n, st: 'gear', k: 0, cards: list, total: list.reduce((a, q) => a + q[3], 0), cue: 0, max: PACK.bonks(n), hp: {}, haste: PACK.haste(n), helmet: PACK.helmet(n), bites: 0, mv: null, gap: 0.9, order: PACK.moves(n).slice(), seen: {}, ph: 0, mk: 0, go(ph) { k.ph = ph; k.mk = 0; } };
-      DOGS.forEach((d) => { k.hp[d] = k.max; }); s.st = 'gear'; s.k = 0; s.mood = 'birds'; s.moodK = 0; s.helmet = 0; this.emit('pack-gear', { n, x: s.x });
+      const n = this.packs + 1, solo = soloAt(this.mark), list = solo ? [SOLO[solo]] : cards(n); for (const b of this.balls) this.emit('ball-pop', { x: b.x, y: b.y }); this.balls = []; this.toys = []; this.waves = []; this.calling = false; p.sick = Math.min(p.sick, 0.6);
+      this.shuffleAt = 1e9; if (!solo) { this.emit('shuffle', { props: this.props.map((q) => ({ x: q.x, h: q.h })) }); this.props = this.furnish(PACK.park); }
+      const k = this.pack = { n, solo, st: 'gear', k: 0, cards: list, total: list.reduce((a, q) => a + q[3], 0), cue: 0, max: solo ? PACK.mini.bonks(n) : PACK.bonks(n), hp: {}, haste: PACK.haste(n), helmet: PACK.helmet(n), bites: 0, mv: null, gap: 0.9, order: solo ? [solo === 'cookie' ? 'fetch' : 'bite'] : PACK.moves(n).slice(), seen: {}, ph: 0, mk: 0, go(ph) { k.ph = ph; k.mk = 0; } };
+      DOGS.forEach((d) => { k.hp[d] = !solo || d === solo ? k.max : 0; }); s.st = solo && solo !== 'sebastian' ? 'watch' : 'gear'; s.k = 0; s.mood = solo ? 'ready' : 'birds'; s.moodK = 0; s.helmet = 0; this.emit('pack-gear', { n, solo, x: s.x });
     },
-    hurry() { const k = this.pack; return k && k.st === 'fight' ? k.haste * (k.n > 1 && DOGS.filter((d) => k.hp[d] > 0).length === 1 ? 1.1 : 1) : 1; }, // the last one standing gets cross
+    hurry() { const k = this.pack; return k && k.st === 'fight' ? k.haste * (k.n > 1 && !k.solo && DOGS.filter((d) => k.hp[d] > 0).length === 1 ? 1.1 : 1) : 1; }, // the last one standing gets cross
 
     packStep(dt) {
       const k = this.pack, s = this.s, p = this.p; if (!k) return; k.k += dt; k.mk += dt;
@@ -116,19 +127,19 @@
       });
       if (this.over) return;
       if (k.st === 'gear') {
-        const first = k.cards[0][3], u = (k.k - first) / (k.total - first); s.moodK += dt;
-        while (k.cue < CUES.length && u >= CUES[k.cue][0]) { const what = CUES[k.cue++][1]; s.mood = what; s.moodK = 0; if (what === 'cookie' || what === 'peanut') this.enter(what); this.emit('cue', { what, x: this[what] ? (what === 'cookie' ? this.L + 92 : this.R - 112) : s.x }); }
-        if (k.k >= k.total) { k.st = 'fight'; k.k = 0; s.st = 'pace'; s.k = 0; this.emit('pack-fight', { n: k.n }); }
+        const first = k.solo ? 0.3 : k.cards[0][3], u = (k.k - first) / (k.total - first), cues = k.solo ? [[0, k.solo === 'sebastian' ? 'growl' : k.solo], [0.7, 'ready']] : CUES; s.moodK += dt;
+        while (k.cue < cues.length && u >= cues[k.cue][0]) { const what = cues[k.cue++][1]; s.mood = what; s.moodK = 0; if (what === 'cookie' || what === 'peanut') this.enter(what); this.emit('cue', { what, x: this[what] ? (what === 'cookie' ? this.L + 92 : this.R - 112) : s.x }); }
+        if (k.k >= k.total) { k.st = 'fight'; k.k = 0; if (s.st === 'gear') { s.st = 'pace'; s.k = 0; } this.emit('pack-fight', { n: k.n, solo: k.solo }); }
       } else if (k.st === 'fight') {
         if (k.mv) MOVES[k.mv](this, k); else if ((k.gap -= dt) <= 0 && !p.knocked) this.nextMove();
       } else if (k.st === 'ko') { if (k.k > 1.5 && !p.knocked) this.packWon(); }
-      else if (k.st === 'won') { p.vx = 0; p.x += (clamp(p.x, this.L + 270, this.R - 270) - p.x) * Math.min(1, dt * 5); if (k.k > 5) this.packEnd(); }
+      else if (k.st === 'won') { p.vx = 0; p.x += (clamp(p.x, this.L + 270, this.R - 270) - p.x) * Math.min(1, dt * 5); if (k.k > (k.solo ? 2.9 : 5)) this.packEnd(); }
     },
     nextMove() { // go round the list, skipping what the dogs still standing cannot do
       const k = this.pack, up = (d) => k.hp[d] > 0, can = { fetch: up('cookie'), bite: up('peanut') || up('sebastian'), howl: true, pile: DOGS.filter(up).length > 1 };
       let mv; do { mv = k.order.shift(); k.order.push(mv); } while (!can[mv]); k.mv = mv; k.go(0); k.pile = null; k.extra = false;
       if (mv === 'fetch' || mv === 'howl') { this.enter('cookie'); this.enter('peanut'); } else if (mv === 'bite') this.enter('peanut');
-      this.emit('move', { k: mv, seb: up('sebastian'), peanut: up('peanut') }); k.seen[mv] = (k.seen[mv] || 0) + 1;
+      this.emit('move', { k: mv, solo: k.solo, seb: up('sebastian'), peanut: up('peanut') }); k.seen[mv] = (k.seen[mv] || 0) + 1;
     },
     enter(who) {
       const k = this.pack, g = this[who]; if (k.hp[who] <= 0) return; if (g && this.awake(g)) { g.st = 'in'; g.k = 0; return; } if (g && g.st === 'dizzy') return;
@@ -141,23 +152,25 @@
     leave() { const k = this.pack, s = this.s; for (const g of [this.cookie, this.peanut]) if (this.awake(g)) { g.st = 'out'; g.k = 0; } if (s.st === 'smug') { s.st = 'pace'; s.k = 0; } k.mv = null; k.gap = PACK.gap(k.n); },
 
     packHit(who) {
-      const k = this.pack; if (!k) return; k.hp[who]--; if (who === 'sebastian') k.bites = 0; this.emit('pack-hit', { who, left: k.hp[who], x: this.p.x });
+      const k = this.pack; if (!k) return; k.hp[who]--; if (who === 'sebastian') k.bites = 0; this.emit('pack-hit', { who, solo: k.solo, left: k.hp[who], x: this.p.x });
       if (DOGS.every((d) => k.hp[d] <= 0)) { k.st = 'ko'; k.k = 0; k.mv = null; this.balls = []; this.barks = []; this.waves = []; this.freeze = 0.3; }
     },
     packWon() { // hearts back, and a big wet thank-you
-      const k = this.pack, s = this.s; k.st = 'won'; k.k = 0; this.p.hearts = TUNE.hearts; this.p.sick = 0; this.bonus += PACK.prize; s.st = 'kiss'; s.k = 0; s.helmet = 0; this.barks = [];
-      for (const who of ['cookie', 'peanut']) { const g = this[who], side = who === 'cookie' ? -1 : 1; this[who] = { st: 'kiss', k: 0, show: 1, side, x: g && g.show > 0.5 ? g.x : side < 0 ? -160 : this.W + 160, y: PACK.sitY, land: true }; }
-      this.emit('pack-won', { n: k.n, points: PACK.prize, x: this.p.x, y: this.p.y - 160 });
+      const k = this.pack, s = this.s; k.st = 'won'; k.k = 0; this.p.sick = 0; s.helmet = 0; this.barks = []; if (!k.solo || k.solo === 'sebastian') { s.st = 'kiss'; s.k = 0; }
+      const hearty = this.packs < 3, heart = k.solo && hearty && this.p.hearts < TUNE.hearts, points = k.solo ? PACK.mini.prize + (hearty && !heart ? TUNE.points.spareHeart : 0) : PACK.prize; this.bonus += points; this.p.hearts = k.solo ? this.p.hearts + (heart ? 1 : 0) : TUNE.hearts; // after 30,000 only the whole pack gives hearts back
+      for (const who of ['cookie', 'peanut']) { if (k.solo && k.solo !== who) continue; const g = this[who], side = who === 'cookie' ? -1 : 1; this[who] = { st: 'kiss', k: 0, show: 1, side, x: g && g.show > 0.5 ? g.x : side < 0 ? -160 : this.W + 160, y: PACK.sitY, land: true }; }
+      this.emit('pack-won', { n: k.n, solo: k.solo, heart, points, x: this.p.x, y: this.p.y - 160 });
     },
     packEnd() { // back to the ordinary park, and on we go
-      const n = this.pack.n; this.pack = null; this.packs = n; this.packAt = this.t + PACK.breather; this.cookie = this.peanut = null; const s = this.s; s.st = 'pace'; s.k = 0; s.gap = 2.6;
-      this.nextToy = this.t + 5; this.nextCookie = this.t + 9; this.nextPeanut = this.t + 20; this.rearrange(); this.emit('pack-end', { n });
+      const { n, solo } = this.pack; this.pack = null; if (!solo) this.packs = n; this.packAt = this.t + (solo ? PACK.mini.breather : PACK.breather); do this.mark += PACK.step; while (!fightAt(this.mark) || (this.mark % PACK.every && this.score >= this.mark)); // skip a mini fight the score has already gone past, but never a big one
+      this.cookie = this.peanut = null; const s = this.s; s.st = 'pace'; s.k = 0; s.gap = 2.6;
+      this.nextToy = this.t + 5; this.nextCookie = this.t + 9; this.nextPeanut = this.t + 20; if (!solo) this.rearrange(); this.emit('pack-end', { n, solo });
     },
 
     packGuests(dt) {
       const k = this.pack; for (const who of ['cookie', 'peanut']) {
         const g = this[who]; if (!g) continue; g.k += dt;
-        if (g.st === 'kiss') { const off = k.k > 4.1, to = off ? (g.side < 0 ? -220 : this.W + 220) : this.p.x + g.side * 205; g.x += clamp(to - g.x, -1500 * dt, 1500 * dt); g.hop = Math.abs(to - g.x) > 4; continue; }
+        if (g.st === 'kiss') { const off = k.k > (k.solo ? 2.1 : 4.1), to = off ? (g.side < 0 ? -220 : this.W + 220) : this.p.x + g.side * 205; g.x += clamp(to - g.x, -1500 * dt, 1500 * dt); g.hop = Math.abs(to - g.x) > 4; continue; }
         if (g.st === 'dizzy' && g.k > 1.6) { g.st = k.hp[who] > 0 ? 'out' : 'down'; g.k = 0; if (g.st === 'down') { if (g.land) g.show = 0; g.land = false; } }
         if (g.land) { if (g.st === 'out') { g.y -= 1900 * dt; if (g.y < -400) this[who] = null; } continue; } // he is out in the middle of the park after a dogpile
         g.show = clamp(g.show + (g.st === 'out' ? -dt * 3 : dt * 3.2), 0, 1); const e = 1 - Math.pow(1 - g.show, 3); g.x = g.side < 0 ? -150 + (this.L + 242) * e : this.W + 170 + (this.R - 112 - this.W - 170) * e;
@@ -168,18 +181,17 @@
     packBoss(dt, s) {
       const home = (d, v) => { s.drop += (d - s.drop) * Math.min(1, dt * v); }, to = (x, v) => { const d = x - s.x; s.moving = Math.abs(d) > 6; if (s.moving) s.dir = d < 0 ? -1 : 1; s.x += clamp(d, -v * dt, v * dt); };
       switch (s.st) {
-        case 'gear': home(s.mood === 'growl' ? 0.1 : -0.06, 6); if (s.k < 0.7) { s.moving = false; return true; } to(this.L + (this.R - this.L) * 0.79, 900); if (!s.moving) s.dir = -1; return true; // off to one side, so the rules have the middle of the screen
+        case 'gear': home(s.mood === 'growl' ? 0.1 : -0.06, 6); if (s.k < 0.7 && !this.pack.solo) { s.moving = false; return true; } to(this.L + (this.R - this.L) * 0.79, 900); if (!s.moving) s.dir = -1; return true; // off to one side, so the rules have the middle of the screen
         case 'howl': home(-0.22, 7); return true; case 'flop': home(0.42, 4); return true;
-        case 'kiss': if (this.pack.k > 4.1) { home(0, 5); } else { to(this.p.x, 1100); home(0.4, 5); } return true;
+        case 'watch': home(0.3, 4); to(this.L + (this.R - this.L) * (this.pack.solo === 'peanut' ? 0.27 : 0.73), 700); return true; // a mini fight against one of the others: he sits and watches
+        case 'kiss': if (this.pack.k > (this.pack.solo ? 2.1 : 4.1)) { home(0, 5); } else { to(this.p.x, 1100); home(0.4, 5); } return true;
         case 'leap': return true;
       }
       return false;
     },
-    // practice: start a moment before fight number n. These scores are never saved
-    tryPack(n) { this.t = TUNE.ramp; this.packs = n - 1; this.bonus = PACK.every * n - TUNE.ramp * TUNE.perSecond - 25; this.met = new Set(Object.keys(TUNE.arrive)); this.nextCookie = this.nextPeanut = this.nextToy = 1e9; this.practice = true; this.s.gap = 9; },
   };
 
   let TUNE, GROUND;
-  function install(api) { TUNE = api.TUNE; GROUND = api.GROUND; PACK.sitY = GROUND - 236; TUNE.pack = PACK; api.packCards = cards; api.DOGS = DOGS; Object.assign(api.World.prototype, methods); }
+  function install(api) { TUNE = api.TUNE; GROUND = api.GROUND; PACK.sitY = GROUND - 236; TUNE.pack = PACK; api.packCards = cards; api.DOGS = DOGS; api.soloAt = soloAt; Object.assign(api.World.prototype, methods); }
   if (typeof module !== 'undefined') module.exports = install; else install(root.T3);
 })(typeof window !== 'undefined' ? window : globalThis);
