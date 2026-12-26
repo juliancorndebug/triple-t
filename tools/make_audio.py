@@ -3,7 +3,7 @@
 
 You only need this to change the audio; the finished files are already in audio/.
 Needs: fluidsynth + the FluidR3 GM soundfont, ffmpeg, and  pip install mido numpy scipy
-Usage: python3 tools/make_audio.py <folder of ESC-50 .wav clips>   (see CREDITS.md for which ones)
+Usage: python3 tools/make_audio.py <folder of ESC-50 .wav clips>   (see CREDITS.md for which ones). Add --sfx-only to leave the music alone.
 """
 import sys, os, subprocess, tempfile, json
 import numpy as np, mido
@@ -247,7 +247,7 @@ def effects():
     F = {}; st = lambda x: x if x.ndim == 2 else np.stack([x, x], 1)
     F['jump'] = whistle(.2, 420, 980, .8) * .5; F['jump2'] = whistle(.26, 620, 1650, .8) * .5; F['land'] = thud(.16, 120) * .55
     F['swing'] = filt(noise(.24, 500, 5200), 'low', 4200) * np.hanning(int(.24 * SR)) ** 1.5 * .7
-    F['bonk'] = mixed(1.1, (gm(120, ['xyl', 'timp'], lambda s: (s.n('dr', 0, .2, 76, 127, 0), s.n('dr', 0, .2, 38, 100, 0), s.n('timp', 0, .5, 'D3', 118, 0), [s.n('xyl', .12 + k * .09, .2, n, 96, 0) for k, n in enumerate(['A5', 'F5', 'D5'])]), .6), 0, 1.1, 0), (thud(.25, 160), 0, .8, 0), (bark('mid', 'G5', 0) * .5, .16, .55, .1))
+    F['bonk'] = mixed(1.1, (gm(120, ['xyl', 'timp'], lambda s: (s.n('dr', 0, .2, 76, 127, 0), s.n('dr', 0, .2, 38, 100, 0), s.n('timp', 0, .5, 'D3', 118, 0), [s.n('xyl', .12 + k * .09, .2, n, 96, 0) for k, n in enumerate(['A5', 'F5', 'D5'])]), .6), 0, 1.1, 0), (thud(.25, 160), 0, .8, 0))
     F['clang'] = gm(120, ['glk'], lambda s: (s.n('dr', 0, .3, 53, 127, 0), s.n('dr', 0, .3, 56, 100, 0), s.n('glk', 0, .6, ['C#6', 'D6'], 120, 0)), .9)
     F['chomp'] = mixed(.6, (gm(120, ['xyl'], lambda s: (s.n('dr', 0, .1, 77, 127, 0), s.n('dr', .04, .1, 76, 127, 0), s.n('dr', 0, .1, 37, 127, 0)), .3), 0, 1.6, 0), (thud(.34, 85), .01, .9, 0), (growl(.3, 80, False), .05, .45, 0))
     F['growl'] = growl(.8, 60) * .9; F['growl2'] = growl(.6, 70, True, 1.4) * .9; F['lunge'] = mixed(.4, (bark('deep', 'A3'), 0, .9, 0))
@@ -267,7 +267,6 @@ def effects():
     F['heart'] = gm(160, ['glk', 'hn', 'str'], lambda s: ([s.n('glk', k * .25, .6, n, 108, 0) for k, n in enumerate(['D5', 'F#5', 'A5', 'D6'])], s.n('str', .5, 1.4, ['D4', 'F#4', 'A4', 'D5'], 92), s.n('hn', .5, 1.2, ['D4', 'A4'], 92)), .9)
     F['drop'] = mixed(.5, (thud(.36, 100), 0, .9, 0), (gm(120, ['xyl'], lambda s: s.n('dr', 0, .1, 77, 110, 0), .2), 0, .8, 0)); F['shuffle'] = mixed(.8, *[(norm(sweep(.08, 420 + 120 * k, 1200)) * env(int(.08 * SR), .002, .05), k * .1, .6, (k - 1.5) * .4) for k in range(4)])
     F['click'] = gm(120, ['xyl', 'pizz'], lambda s: (s.n('dr', 0, .1, 76, 100, 0), s.n('pizz', 0, .2, 'D5', 100, 0)), .2); F['key'] = gm(120, ['xyl'], lambda s: s.n('xyl', 0, .1, 'D5', 96, 0), .2)
-    F['whine'] = howl([(0, 'A5'), (.25, 'D6'), (1, 'E5')], .7, 7, .02, 1)[:, 0] * .4
     F['ready'] = mixed(2.6, (gm(150, ['tpt', 'hn', 'tbn', 'timp', 'str'], lambda s: (s.line(['tpt', 'hn'], 0, [('A4', .33), ('A4', .33), ('A4', .34), ('C#5', 1), ('E5', 1), ('A5', 1.4)], 112), [s.n('timp', k * .25, .3, 'A2', 60 + k * 4) for k in range(16)], [s.n('dr', k * .25, .1, 38, 40 + k * 4) for k in range(16)]), .7), 0, 1, 0))
     F['lose'] = mixed(4.4, (gm(104, ['mute', 'tbn', 'bsn', 'timp', 'pizz'], lambda s: (s.line(['mute', 'tbn'], 0, [('D4', .9), ('C#4', .9), ('C4', .9), ('B3', 2.6)], 112, 0, .95), s.line('bsn', 0, [('D3', .9), ('C#3', .9), ('C3', .9), ('B2', 2.6)], 100), s.n('timp', 2.7, 1, 'B2', 108), s.n('pizz', 5.6, .4, ['D3', 'D4'], 112)), 1), 0, 1, 0), (howl([(0, 'B4'), (.2, 'F#5'), (.6, 'F#5'), (1, 'B4')], 1.7, 5, .05, 2), 1.55, .4, 0))
     F['win'] = mixed(4.0, (gm(150, ['tpt', 'hn', 'tbn', 'timp', 'str', 'glk', 'tuba'], lambda s: (s.line(['tpt', 'hn', 'str'], 0, [('D4', 1), ('D4', .5), ('E4', .5), ('F#4', 1), ('A4', 1), ('D5', 3)], 114), s.n('tbn', 4, 2.8, ['D3', 'A3', 'F#3'], 108), s.n('tuba', 4, 2.8, 'D2', 104), [s.n('timp', 4 + k * .25, .3, 'D3', 70 + k * 4) for k in range(11)], s.n('dr', 4, 3, 49, 114), [s.n('glk', 4 + k * .25, .5, n, 96) for k, n in enumerate(['D5', 'F#5', 'A5', 'D6'])]), 1), 0, 1, 0), (bark('deep', 'D4'), 2.0, .8, -.2), (bark('mid', 'A4'), 2.2, .6, .3), (bark('high', 'D6'), 2.4, .3, 0))
@@ -285,7 +284,8 @@ def effects():
         table[k] = [round(at, 4), round(len(x) / SR, 4)]; sheet += [x, np.zeros((int(gap * SR), 2))]; at += len(x) / SR + gap; at = round(at * SR) / SR
     y = np.concatenate(sheet); mp3(y * .98, 'sfx.mp3', 96, peak=.98); print('sfx', f'{len(y) / SR:.1f}s', len(table)); return table
 
-make_music()
+if '--sfx-only' in sys.argv: META = json.loads(open(os.path.join(OUT, 'js', 'sfx-map.js')).read().split('T3.MUSIC = ')[1].rstrip().rstrip(';')) # leave the music as it is
+else: make_music()
 if '--music-only' in sys.argv: sys.exit()
 table = effects()
 open(os.path.join(OUT, 'js', 'sfx-map.js'), 'w').write('/* Written by tools/make_audio.py: where each sound starts in audio/sfx.mp3 and how long it is, and the loop points of the music. */\nwindow.T3 = window.T3 || {};\nT3.SFX = ' + json.dumps(table) + ';\nT3.MUSIC = ' + json.dumps(META) + ';\n')
