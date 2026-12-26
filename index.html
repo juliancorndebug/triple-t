@@ -18,6 +18,18 @@
 </head>
 <body>
 <div id="safe" aria-hidden="true"></div>
+<div id="tall" aria-hidden="true"></div>
+
+<!-- iPhones only: Safari's bar goes away when you swipe up, and there is no other way to hide it -->
+<section id="swipe" aria-live="polite">
+  <svg class="finger" viewBox="0 0 120 200" aria-hidden="true"><path class="trail" d="M60 150 L60 22 M34 48 L60 20 L86 48"/><path class="hand" d="M46 128 Q46 116 57 116 Q68 116 68 128 L68 150 Q94 150 96 168 L94 200 L40 200 Q24 180 22 168 Q24 158 36 162 L46 170Z"/></svg>
+  <div>
+    <h1>Swipe up!</h1>
+    <p>It hides the browser bar, so you get the whole park.</p>
+    <p class="tip">Want that every time? Tap Share, then <b>Add to Home Screen</b>, and play from the icon.</p>
+    <button id="swipeSkip" class="btn paper" type="button">Play anyway</button>
+  </div>
+</section>
 
 <!-- 1. The very first thing anyone sees -->
 <section id="turn" class="show">

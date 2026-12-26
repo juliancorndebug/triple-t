@@ -17,16 +17,28 @@
     const s = [Math.max(0, q[0] - my), Math.max(0, q[1] - mx), Math.max(0, q[2] - my), Math.max(0, q[3] - mx)];['--st', '--sr', '--sb', '--sl'].forEach((k, i) => stage.style.setProperty(k, s[i] + 'px')); box = { vw, vh, w, h, sl: s[3] / U, sr: s[1] / U, sb: s[2] / U };
     const S = clamp(U * Math.min(devicePixelRatio || 1, 3), 0.5, touch ? 1.3 : 1.5); view.size(W, S, { l: s[3] / U, r: s[1] / U, t: s[0] / U });
     const Z = T3.ZOOM, o = { W: W / Z, safeL: s[3] / U / Z, safeR: s[1] / U / Z }; // the park is wider than the screen: the camera sits back during a round
-    if (!world) { world = new World(o); } else world.resize(o); if (state !== 'play' && state !== 'paused' && state !== 'over' && state !== 'entry') pose();
-    $('turn').classList.toggle('wide', !tall); $('turn').classList.toggle('ok', !tall); if (built) turnText(tall);
+    if (!world) { world = new World(o); } else world.resize(o); if (!['play', 'paused', 'over', 'entry', 'intro'].includes(state)) pose();
+    $('turn').classList.toggle('wide', !tall); $('turn').classList.toggle('ok', !tall); if (built) turnText(tall); barCheck();
   }
+  /* An iPhone won't let a web page fill the screen by itself. Its browser bar only goes away when the page is scrolled, so the page is made tall enough to swipe.
+     #tall is as high as the screen without the bar: if there is less room than that, the bar is in the way and we ask for a swipe. */
+  const iphone = /iPhone|iPod/.test(navigator.userAgent) && !navigator.standalone && !matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches; let swipes = 0, noSwipe = false;
+  if (iphone) { document.documentElement.classList.add('slides'); try { history.scrollRestoration = 'manual'; } catch (e) {} }
+  function barCheck() {
+    if (!iphone) return; const up = !noSwipe && state !== 'intro' && innerWidth > innerHeight && $('tall').offsetHeight - innerHeight > 8;
+    if (up && state === 'play') return pause(); // show() brings us back here
+    if (up && scrollY > 1500) scrollTo(0, 0); $('swipe').classList.toggle('show', up);
+  }
+  $('swipe').addEventListener('touchend', () => { swipes++; setTimeout(() => { fit(); if (swipes > 3) { noSwipe = true; barCheck(); } }, 700); }); // a few tries and the bar is still there? then let them play
+  $('swipeSkip').onclick = () => { noSwipe = true; barCheck(); };
   function turnText(tall) { $('turnTitle').textContent = tall && touch ? 'Turn your phone sideways' : touch ? 'Sideways. Perfect!' : 'Best played wide'; $('turnSub').textContent = tall && touch ? 'This game is played in landscape, with a thumb on each side.' : touch ? 'Keep it in landscape, with a thumb on each side.' : 'On a phone, turn it sideways. On a computer, use the arrow keys, Space to jump and X to swing.'; $('ringerTitle').textContent = touch ? 'Turn your ringer on!' : 'Turn your sound on!'; $('turnGo').disabled = false; $('turnGo').textContent = tall && touch ? 'I turned it' : "Let's go"; }
-  let fitT = 0; const refit = () => { clearTimeout(fitT); fitT = setTimeout(fit, 140); }; addEventListener('resize', refit); addEventListener('orientationchange', refit);
+  let fitT = 0; const refit = () => { clearTimeout(fitT); fitT = setTimeout(fit, 140); }; addEventListener('resize', refit); if (window.visualViewport) visualViewport.addEventListener('resize', refit);
+  addEventListener('orientationchange', () => { refit(); for (const t of [400, 900, 1600]) setTimeout(fit, t); }); // phones often report the old size for a moment
   const toStage = (e) => { const x = e.clientX - box.vw / 2, y = e.clientY - box.vh / 2, a = rot ? y : x, b = rot ? -x : y; return [(a + box.w / 2) / U, (b + box.h / 2) / U]; };
 
   /* ---------------------------------------------------------------- screens */
   const screens = ['home', 'rules', 'scores', 'paused', 'over', 'entry'];
-  function show(name) { screens.forEach((s) => $(s).classList.toggle('show', s === name)); const play = name === 'play'; $('pads').hidden = !play; $('skipBtn').hidden = name !== 'intro'; $('soundBtn').hidden = play || name === 'entry' || name === 'intro'; view.hud = ['play', 'paused'].includes(name); state = name; const f = { home: seen ? 'startBtn' : 'rulesBtn', rules: 'rulesOk', scores: 'scoresOk', paused: 'resumeBtn', over: 'againBtn' }[name]; if (f && !touch) $(f).focus({ preventScroll: true }); }
+  function show(name) { screens.forEach((s) => $(s).classList.toggle('show', s === name)); const play = name === 'play'; $('pads').hidden = !play; $('skipBtn').hidden = name !== 'intro'; $('soundBtn').hidden = play || name === 'entry' || name === 'intro'; view.hud = ['play', 'paused'].includes(name); state = name; const f = { home: seen ? 'startBtn' : 'rulesBtn', rules: 'rulesOk', scores: 'scoresOk', paused: 'resumeBtn', over: 'againBtn' }[name]; if (f && !touch) $(f).focus({ preventScroll: true }); barCheck(); }
   function pose() { // the title tableau
     world.reset(); const w = world, off = (w.W - W) / 2, L = off + box.sl + 34, R = off + W - box.sr - 34, span = R - L; view.cam = { z: 1, x: w.W / 2, y: 360 }; w.p.x = L + span * 0.55; w.p.dir = 1; w.s.st = 'title'; w.s.k = 0; w.s.x = L + span * 0.745; w.s.face = 1; w.s.dir = -1; w.props = []; w.cookie = { st: 'in', k: 0, show: 1, side: -1, x: L + 66, y: 505 }; w.peanut = { st: 'in', k: 0, show: 1, side: 1, x: R - 62, y: 262 };
   }
@@ -175,7 +187,7 @@
   };
   function drawRules() { document.querySelectorAll('#rules canvas').forEach((k) => pic(k, 150, 190, RULES[k.dataset.art])); }
   function portrait(k) { pic($('killer'), 400, 400, (c) => { const r = T3.rng(5); c.save(); c.translate(200, 200); T3.Fx.burst(c, r, 190, 16, { sebastian: '#f29b2c', cookie: '#a5cc3c', peanut: '#f78fb3' }[k]); c.restore(); c.save(); c.beginPath(); c.arc(200, 200, 186, 0, 7); c.clip(); if (k === 'sebastian') { c.translate(196, 196); c.scale(0.9, 0.9); T3.Sebastian.head(c, { t: 0.1, smile: true, pant: true, open: 0.3, mad: 0, lx: -0.2, ly: 0.2 }); } else { c.translate(190, 178); c.scale(1.05, 1.05); T3[k === 'cookie' ? 'Cookie' : 'Peanut'].draw(c, { t: 0.3, mode: 'idle' }); } c.restore(); }); }
-  function turnArt() { const k = $('turnArt'), c = k.getContext('2d'), f = 520 / W; c.save(); c.scale(f, f); c.drawImage(view.cv, 0, -20, W, 720); c.restore(); }
+  function turnArt() { const k = $('turnArt'), c = k.getContext('2d'), f = 520 / W; c.save(); c.scale(f, f); c.drawImage(view.cv, 0, (280 / f - 720) / 2, W, 720); c.restore(); }
 
   /* ---------------------------------------------------------------- boot */
   A.setup(); Online.load();
