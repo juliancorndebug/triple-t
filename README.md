@@ -16,7 +16,7 @@ An endless cartoon boss fight for phones held sideways. Triple T is a small wood
 - Hydrants and hurdles block the way, so jump over them. Tennis balls, frisbees, sprinklers and dog mess trip you up. Bat a ball or frisbee away for 25 points.
 - Bonk a dog to stop it, score points and fill the heart meter. At 100% you get a heart back.
 - On an iPhone, swipe up when the game asks, to hide the browser bar. For full screen every time, tap Share, then Add to Home Screen, and play from the icon.
-- High scores are saved on the device you play on. With the shared leaderboard set up, there is also a top ten for everyone.
+- High scores are saved on the device you play on. With the shared leaderboard set up, there is also a top ten for everyone. Both lists show each name once, with its best score.
 
 ## Put it online with GitHub Pages
 

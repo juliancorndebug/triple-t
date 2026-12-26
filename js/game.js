@@ -76,7 +76,8 @@
   /* ---------------------------------------------------------------- game over and high scores */
   const HOUSE = [['SEBASTIAN', 1500, 90], ['PEANUT', 1000, 70], ['COOKIE', 700, 50], ['MAILMAN', 400, 30], ['SQUIRREL', 200, 15]].map(([n, s, t]) => ({ n, s, t }));
   const Online = T3.Online; let mine = -1, mineKey = null, everyone = false, pending = null, name = '';
-  const board = () => { const b = store.get('scores', null); return Array.isArray(b) && b.length ? b : HOUSE.slice(); };
+  const runs = () => { const b = store.get('scores', null); return Array.isArray(b) && b.length ? b : HOUSE.slice(); }; // the ten best runs on this device: beat one of them and you get to sign
+  const board = () => { const b = store.get('best', null); return Online.order(Array.isArray(b) ? b : [...runs(), ...HOUSE]); }; // what the list shows: each name once, with its best score
   const clock = (t) => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0'), fmt = (n) => Math.round(n).toLocaleString('en-US');
   function fillTable(b, hi) { $('table').replaceChildren(...Array.from({ length: 10 }, (_, i) => { const r = b[i], li = document.createElement('li'); [i + 1, r ? r.n : '-', r ? fmt(r.s) : '', r ? T3.titleFor(r.s).name : ''].forEach((v, k) => { const e = document.createElement(k === 3 ? 'small' : 'span'); e.textContent = v; li.append(e); }); if (i === hi) li.className = 'me'; return li; })); for (const e of document.querySelectorAll('#table li > :nth-child(2)')) if (e.scrollWidth > e.clientWidth) e.style.fontSize = (e.clientWidth / e.scrollWidth) * 0.97 + 'em'; } // a very wide name is squeezed to fit
   const QUIPS = {
@@ -93,7 +94,7 @@
     });
   }
   function gameOver() {
-    const w = world, k = w.killer, b = board(), s = w.score; $('overTitle').textContent = { sebastian: 'Chomped!', cookie: 'Out cold from the smell!', peanut: 'Barked right out of the park!' }[k]; const q = QUIPS[k]; $('quip').textContent = '“' + q[(Math.random() * q.length) | 0] + '”';
+    const w = world, k = w.killer, b = runs(), s = w.score; $('overTitle').textContent = { sebastian: 'Chomped!', cookie: 'Out cold from the smell!', peanut: 'Barked right out of the park!' }[k]; const q = QUIPS[k]; $('quip').textContent = '“' + q[(Math.random() * q.length) | 0] + '”';
     $('rScore').textContent = fmt(s); $('rTime').textContent = clock(w.t); $('rBonks').textContent = w.bonks.sebastian + w.bonks.cookie + w.bonks.peanut; portrait(k); verdict(s); mine = -1; const at = b.findIndex((r) => s > r.s), rank = at < 0 ? b.length : at; A.sick(false);
     if (s > 0 && (rank < 10 || Online.beats(s))) { pending = { s, t: w.t, rank }; $('entryNote').textContent = ''; name = store.get('name', ''); if (typeof name !== 'string') name = ''; slots(); show('entry'); A.play('win'); view.stars(W / 2, 300, 16, 520); } else { show('over'); }
   }
@@ -107,9 +108,13 @@
   }
   function saveName() {
     if (!pending || !name.trim()) return; if (Online.on && Online.rude(name)) { $('entryNote').textContent = 'Everyone can see this list. Pick a friendlier name.'; A.play('clang', { gain: 0.5 }); return; }
-    const row = { n: name.trim(), s: pending.s, t: Math.round(pending.t) }, b = board(), world10 = Online.beats(row.s); mine = pending.rank < 10 ? pending.rank : -1; if (mine >= 0) { b.splice(mine, 0, row); store.set('scores', b.slice(0, 10)); } store.set('name', name); pending = null; mineKey = null;
+    const row = { n: name.trim(), s: pending.s, t: Math.round(pending.t) }, r = runs(), was = board().find((q) => q.n === row.n), here = !was || row.s > was.s, best = Online.order([...board(), row]);
+    if (pending.rank < 10) { r.splice(pending.rank, 0, row); store.set('scores', r.slice(0, 10)); } store.set('best', best); store.set('name', name); mine = best.findIndex((q) => q.n === row.n); pending = null; mineKey = null;
     openScores(false, () => show('over')); A.play('woof1'); A.play('woof3', { delay: 0.2 }); A.play('woof2', { delay: 0.4 });
-    if (!Online.on) return; if (Online.top && !world10) { tab(false, `You need more than ${fmt(Online.top[9].s)} to get on everyone's list.`); return; }
+    const still = (q) => `${q.n}'s best is still ${fmt(q.s)}. This run got ${fmt(row.s)}.`;
+    if (!Online.on || (Online.top && !Online.beats(row.s, row.n))) { // not one for everyone's list
+      const had = Online.on && Online.best(row.n); if (had) { mineKey = had.key; tab(true, still(had)); } else if (Online.on) tab(false, `You need more than ${fmt(Online.top[9].s)} to get on everyone's list.`); else if (!here) tab(false, still(was)); return;
+    }
     tab(true, 'Saving your score...'); Online.send(row).then(async (r) => { mineKey = r.key || null; if (r.is === 'ok') await Online.load(); if (state !== 'scores') return; const at = (Online.top || []).findIndex((q) => q.key === mineKey); tab(r.is === 'ok', r.is === 'later' ? "No internet. Your score is safe and will be sent next time you're online." : r.is === 'refused' ? "The leaderboard didn't take that one. It's saved on this device." : at === 0 ? 'You are the top dog in the whole world!' : at > 0 ? `You are number ${at + 1} in the world!` : ''); });
   }
   const MAX = 9;
