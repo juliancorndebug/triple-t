@@ -37,7 +37,7 @@ The rules let anyone add a believable score and read the top ten. Nobody can cha
 
 ## Change how it plays
 
-Every number that matters (running speed, how much warning a bite gives, how often dogs and obstacles appear, points, hearts) is in the `TUNE` list at the top of `js/world.js`. After a change, `node test/bots.js` plays hundreds of quick games and prints how long different kinds of players last.
+Every number that matters (running speed, how much warning a bite gives, how often dogs and obstacles appear, points, hearts) is in the `TUNE` list at the top of `js/world.js`. After a change, `node test/bots.js` plays hundreds of quick games and prints how long different kinds of players last. Two handy ones: `speed` slows down or speeds up everything at once, and `arrive` sets when each obstacle first turns up. `ZOOM` just above it sets how far back the camera sits.
 
 ## What is where
 

@@ -37,6 +37,10 @@ h1, h2, h3, p, ol, dl, dd, blockquote { margin: 0; padding: 0; }
 #turn.show { display: grid; } #turn > * { position: relative; z-index: 1; }
 #turn h1 { font: 400 clamp(28px, calc(var(--u) * 78), 74px)/1.02 Ranchers, Impact, sans-serif; text-wrap: balance; text-shadow: 0 .06em 0 var(--ink), .04em .04em 0 var(--ink), -.04em .04em 0 var(--ink), 0 -.04em 0 var(--ink); }
 #turn p { font-size: clamp(17px, calc(var(--u) * 32), 28px); line-height: 1.25; margin: .5em auto 1.1em; max-width: 24em; text-wrap: balance; }
+#turn p { margin-bottom: .8em; } #turn:not(.wide) h1 { font-size: clamp(28px, calc(var(--u) * 63), 66px); } #turn.wide h1 { font-size: clamp(26px, calc(var(--u) * 58), 60px); } #turn:not(.wide) .turn-art { --u: min(.8px, .165vw, .088vh); }
+#ringer { display: flex; align-items: center; gap: .6em; width: fit-content; margin: 0 auto 1em; padding: .5em 1.1em .45em .8em; text-align: left; font-size: clamp(15px, calc(var(--u) * 26), 24px); line-height: 1.2; color: var(--ink); background: var(--gold); border: .2em solid var(--ink); border-radius: 1.1em; box-shadow: 0 .22em 0 var(--ink); }
+#ringer b { display: block; font: 400 1.3em/1.05 Ranchers, sans-serif; } #ringer svg { flex: none; width: 2.4em; height: 2.4em; transform-origin: 50% 12%; animation: ring 2.4s ease-in-out infinite; } #ringer path { fill: none; stroke: var(--ink); stroke-width: 4.5; stroke-linecap: round; stroke-linejoin: round; } #ringer path:first-child { fill: #fff6d8; }
+@keyframes ring { 0%, 46%, 100% { transform: rotate(0); } 6%, 18%, 30% { transform: rotate(15deg); } 12%, 24%, 36% { transform: rotate(-15deg); } }
 #turn .btn { font-size: clamp(21px, calc(var(--u) * 42), 40px); min-height: 52px; padding: .45em 1em .36em; }
 .turn-art { width: calc(var(--u) * 400); height: calc(var(--u) * 400); display: grid; place-items: center; }
 .turn-art > * { grid-area: 1 / 1; }
@@ -67,6 +71,7 @@ h1, h2, h3, p, ol, dl, dd, blockquote { margin: 0; padding: 0; }
 .cards canvas { width: calc(var(--u) * 150); height: calc(var(--u) * 190); }
 .cards h3 { font: 400 calc(var(--u) * 35)/1 Ranchers, sans-serif; color: var(--red); margin-bottom: calc(var(--u) * 7); } .cards p { font-size: calc(var(--u) * 28.5); line-height: 1.12; }
 /* the three dogs sit in little portrait frames */
+#rules .bonk { margin-top: calc(var(--u) * 7); padding-top: calc(var(--u) * 7); border-top: calc(var(--u) * 3) dashed rgb(80 45 20 / .4); } .bonk b { display: inline-block; font: 400 .92em/1 Ranchers, sans-serif; color: #fff6d8; background: var(--red); border-radius: .5em; padding: .22em .5em .12em; margin-right: .15em; }
 .cards canvas[data-art=seb], .cards canvas[data-art=cookie], .cards canvas[data-art=peanut] { border: calc(var(--u) * 4) solid var(--ink); border-radius: calc(var(--u) * 16); background: #f2b04a; } .cards canvas[data-art=cookie] { background: #bcd76a; } .cards canvas[data-art=peanut] { background: #f7a9c2; }
 /* tablets and other squarish screens have less room for words */
 .narrow .cards { gap: calc(var(--u) * 12); } .narrow .cards article { grid-template-columns: calc(var(--u) * 106) minmax(0, 1fr); gap: calc(var(--u) * 10); padding: calc(var(--u) * 8) calc(var(--u) * 10) calc(var(--u) * 8) calc(var(--u) * 8); }
@@ -96,4 +101,4 @@ dl { display: flex; gap: calc(var(--u) * 44); } dt { font-size: calc(var(--u) * 
 #dpad svg { width: calc(var(--u) * 86); height: calc(var(--u) * 86); } #dpad path { fill: var(--gold); stroke: var(--ink); stroke-width: 5; stroke-linejoin: round; transition: fill .06s; }
 #dpad.left { transform: perspective(calc(var(--u) * 700)) rotateY(-12deg); } #dpad.right { transform: perspective(calc(var(--u) * 700)) rotateY(12deg); } #dpad.left svg:first-child path, #dpad.right svg:last-child path { fill: #fff6d8; }
 #skipBtn { position: absolute; right: calc(var(--u) * 26 + var(--sr, 0px)); bottom: calc(var(--u) * 28 + var(--sb, 0px)); font-size: calc(var(--u) * 34); min-height: calc(var(--u) * 70); padding: calc(var(--u) * 13) calc(var(--u) * 28) calc(var(--u) * 10); opacity: .88; }
-@media (prefers-reduced-motion: reduce) { .glow, .phone, .arrow, #home:not(.ready) #rulesBtn { animation: none !important; } .glow:not(:disabled) { box-shadow: 0 calc(var(--u) * 9) 0 var(--ink), 0 0 calc(var(--u) * 40) calc(var(--u) * 16) rgb(214 255 130 / .85); } }
+@media (prefers-reduced-motion: reduce) { .glow, .phone, .arrow, #ringer svg, #home:not(.ready) #rulesBtn { animation: none !important; } .glow:not(:disabled) { box-shadow: 0 calc(var(--u) * 9) 0 var(--ink), 0 0 calc(var(--u) * 40) calc(var(--u) * 16) rgb(214 255 130 / .85); } }

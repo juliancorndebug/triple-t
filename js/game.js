@@ -16,10 +16,11 @@
     const cs = getComputedStyle($('safe')), p = ['Top', 'Right', 'Bottom', 'Left'].map((k) => parseFloat(cs['padding' + k]) || 0), q = rot ? [p[1], p[2], p[3], p[0]] : p, mx = (sw - w) / 2, my = (sh - h) / 2;
     const s = [Math.max(0, q[0] - my), Math.max(0, q[1] - mx), Math.max(0, q[2] - my), Math.max(0, q[3] - mx)];['--st', '--sr', '--sb', '--sl'].forEach((k, i) => stage.style.setProperty(k, s[i] + 'px')); box = { vw, vh, w, h, sl: s[3] / U, sr: s[1] / U, sb: s[2] / U };
     const S = clamp(U * Math.min(devicePixelRatio || 1, 3), 0.5, touch ? 1.3 : 1.5); view.size(W, S, { l: s[3] / U, r: s[1] / U, t: s[0] / U });
-    const o = { W, safeL: s[3] / U, safeR: s[1] / U }; if (!world) { world = new World(o); } else world.resize(o); if (state !== 'play' && state !== 'paused' && state !== 'over' && state !== 'entry') pose();
+    const Z = T3.ZOOM, o = { W: W / Z, safeL: s[3] / U / Z, safeR: s[1] / U / Z }; // the park is wider than the screen: the camera sits back during a round
+    if (!world) { world = new World(o); } else world.resize(o); if (state !== 'play' && state !== 'paused' && state !== 'over' && state !== 'entry') pose();
     $('turn').classList.toggle('wide', !tall); $('turn').classList.toggle('ok', !tall); if (built) turnText(tall);
   }
-  function turnText(tall) { $('turnTitle').textContent = tall && touch ? 'Turn your phone sideways' : touch ? 'Sideways. Perfect!' : 'Best played wide'; $('turnSub').textContent = tall && touch ? 'This game is played in landscape, with a thumb on each side.' : touch ? 'Keep it in landscape, with a thumb on each side.' : 'On a phone, turn it sideways. On a computer, use the arrow keys, Space to jump and X to swing.'; $('turnGo').disabled = false; $('turnGo').textContent = tall && touch ? 'I turned it' : "Let's go"; }
+  function turnText(tall) { $('turnTitle').textContent = tall && touch ? 'Turn your phone sideways' : touch ? 'Sideways. Perfect!' : 'Best played wide'; $('turnSub').textContent = tall && touch ? 'This game is played in landscape, with a thumb on each side.' : touch ? 'Keep it in landscape, with a thumb on each side.' : 'On a phone, turn it sideways. On a computer, use the arrow keys, Space to jump and X to swing.'; $('ringerTitle').textContent = touch ? 'Turn your ringer on!' : 'Turn your sound on!'; $('turnGo').disabled = false; $('turnGo').textContent = tall && touch ? 'I turned it' : "Let's go"; }
   let fitT = 0; const refit = () => { clearTimeout(fitT); fitT = setTimeout(fit, 140); }; addEventListener('resize', refit); addEventListener('orientationchange', refit);
   const toStage = (e) => { const x = e.clientX - box.vw / 2, y = e.clientY - box.vh / 2, a = rot ? y : x, b = rot ? -x : y; return [(a + box.w / 2) / U, (b + box.h / 2) / U]; };
 
@@ -27,7 +28,7 @@
   const screens = ['home', 'rules', 'scores', 'paused', 'over', 'entry'];
   function show(name) { screens.forEach((s) => $(s).classList.toggle('show', s === name)); const play = name === 'play'; $('pads').hidden = !play; $('skipBtn').hidden = name !== 'intro'; $('soundBtn').hidden = play || name === 'entry' || name === 'intro'; view.hud = ['play', 'paused'].includes(name); state = name; const f = { home: seen ? 'startBtn' : 'rulesBtn', rules: 'rulesOk', scores: 'scoresOk', paused: 'resumeBtn', over: 'againBtn' }[name]; if (f && !touch) $(f).focus({ preventScroll: true }); }
   function pose() { // the title tableau
-    world.reset(); const w = world, L = w.L, span = w.R - w.L; w.p.x = L + span * 0.55; w.p.dir = 1; w.s.st = 'title'; w.s.k = 0; w.s.x = L + span * 0.745; w.s.face = 1; w.s.dir = -1; w.props = []; w.cookie = { st: 'in', k: 0, show: 1, side: -1, x: L + 66, y: 505 }; w.peanut = { st: 'in', k: 0, show: 1, side: 1, x: w.R - 62, y: 262 };
+    world.reset(); const w = world, off = (w.W - W) / 2, L = off + box.sl + 34, R = off + W - box.sr - 34, span = R - L; view.cam = { z: 1, x: w.W / 2, y: 360 }; w.p.x = L + span * 0.55; w.p.dir = 1; w.s.st = 'title'; w.s.k = 0; w.s.x = L + span * 0.745; w.s.face = 1; w.s.dir = -1; w.props = []; w.cookie = { st: 'in', k: 0, show: 1, side: -1, x: L + 66, y: 505 }; w.peanut = { st: 'in', k: 0, show: 1, side: 1, x: R - 62, y: 262 };
   }
   function home(fresh) { pose(); view.banner = null; view.bits = []; view.tox = view.haze = 0; view.shake = 0; titleT = fresh ? 0 : 1; $('home').classList.toggle('ready', seen); $('startBtn').hidden = !seen; $('homeTip').hidden = seen; show('home'); A.music('title'); A.muffle(false); A.level(1); view.focus = null; view.irisTo = 1; }
   const wipe = (fn, focus) => { view.focus = focus || null; view.irisTo = 0; const go = () => { if (view.iris > 0.01) return setTimeout(go, 30); fn(); view.focus = null; view.irisTo = 1; }; go(); };
@@ -40,7 +41,7 @@
   tap('rulesBtn', () => { show('rules'); drawRules(); });
   tap('rulesOk', () => { const first = !seen; seen = true; store.set('rules', true); home(false); if (first) { $('startBtn').classList.add('new'); A.play('woof3', { delay: 0.15 }); A.play('woof1', { delay: 0.4 }); } });
   tap('scoresBtn', () => { mine = -1; mineKey = null; openScores(Online.on, () => home(false)); }); tap('tabAll', () => tab(true)); tap('tabMine', () => tab(false));
-  tap('startBtn', () => wipe(start, { x: world.p.x, y: GROUND - 90 })); tap('againBtn', () => wipe(start)); tap('overHome', () => wipe(() => home(true)));
+  tap('startBtn', () => wipe(start, view.toScreen(world.p.x, GROUND - 90))); tap('againBtn', () => wipe(start)); tap('overHome', () => wipe(() => home(true)));
   tap('overScores', () => openScores(Online.on, () => show('over')));
   tap('pauseBtn', pause); tap('skipBtn', fight); tap('resumeBtn', resume); tap('quitBtn', () => wipe(() => home(true)));
   const soundUi = () => { document.querySelectorAll('.sound').forEach((b) => b.classList.toggle('muted', A.muted)); $('soundBtn2').textContent = 'Sound: ' + (A.muted ? 'off' : 'on'); $('soundBtn').setAttribute('aria-label', 'Sound ' + (A.muted ? 'off' : 'on')); };
@@ -53,7 +54,7 @@
   function fight() {
     Online.load(); // so we know what it takes to get on the list
     T3.Intro.finish(view); world.reset(); world.p.x = world.s.x = (world.L + world.R) / 2; world.props = world.make(0); clearInput(); show('play'); acc = 0;
-    view.warn('READY?', firstRun ? 'Watch his eyes' : 'Here he comes', 0, '#ffce54'); view.banner.life = 1.5; setTimeout(() => { if (state === 'play' && world.t < 4) { view.banner = null; view.say('GOOD LUCK, LOG!', W / 2, 250, 88, '#fff6d8', { edge: '#c8321f', life: 1.1 }); } }, 1500);
+    view.warn('READY?', firstRun ? 'Watch his eyes' : 'Here he comes', 0, '#ffce54'); view.banner.life = 1.5; setTimeout(() => { if (state === 'play' && world.t < 4) { view.banner = null; view.say('GOOD LUCK, LOG!', world.W / 2, 250, 88, '#fff6d8', { edge: '#c8321f', life: 1.1 }); } }, 1500);
     firstRun = false;
   }
   function pause() { if (state !== 'play') return; clearInput(); show('paused'); A.muffle(true); A.level(0.5); A.play('snore', { gain: 0.8 }); }
@@ -122,7 +123,7 @@
   /* ---------------------------------------------------------------- sounds for what happens */
   const buzz = (p) => { try { navigator.vibrate && navigator.vibrate(p); } catch (e) {} };
   function sound(e) {
-    const pan = e.x == null ? 0 : (e.x / W) * 1.6 - 0.8, P = (n, o) => A.play(n, Object.assign({ pan }, o));
+    const pan = e.x == null ? 0 : (e.x / world.W) * 1.6 - 0.8, P = (n, o) => A.play(n, Object.assign({ pan }, o));
     switch (e.type) {
       case 'jump': P('jump', { gain: 0.5 }); break; case 'jump2': P('jump2', { gain: 0.5 }); break; case 'land': P('land', { gain: 0.5 }); break; case 'swing': P('swing', { gain: 0.9 }); break;
       case 'bonk': P('bonk'); P(e.who === 'sebastian' ? 'whine' : 'woof2', { delay: 0.14, gain: 0.8, rate: e.who === 'sebastian' ? 0.7 : 1.1 }); buzz(30); break; case 'batted': P('bonk', { rate: 1.3, gain: 0.7 }); break; case 'clang': P('clang'); buzz(20); break;
@@ -135,7 +136,7 @@
       case 'over': A.music(null, { fade: 0.05 }); A.play('lose', { delay: 0.35 }); break;
     }
   }
-  view.onCough = (hard) => { const n = 'cough' + (1 + ((Math.random() * 3) | 0)); A.play(n, { gain: hard ? 1 : 0.7, pan: (world.p.x / W) * 1.2 - 0.6 }); if (hard) A.play('cough' + (1 + ((Math.random() * 3) | 0)), { gain: 0.8, delay: 0.24, rate: 1.06 }); };
+  view.onCough = (hard) => { const n = 'cough' + (1 + ((Math.random() * 3) | 0)); A.play(n, { gain: hard ? 1 : 0.7, pan: (world.p.x / world.W) * 1.2 - 0.6 }); if (hard) A.play('cough' + (1 + ((Math.random() * 3) | 0)), { gain: 0.8, delay: 0.24, rate: 1.06 }); };
 
   /* ---------------------------------------------------------------- the loop */
   const DT = 1 / 120;
@@ -144,7 +145,7 @@
     if (state === 'play') {
       if (view.iris > 0.35 || world.t > 0) { acc += dt * (world.over ? 0.55 : 1); while (acc >= DT) { acc -= DT; const q = read(), w = world; w.step(DT, q); for (const e of w.drain()) { if (e.type === 'jump' || e.type === 'jump2') { inp.jump = 0; } if (e.type === 'swing') inp.swing = 0; view.react(e, w); sound(e); } if (w.freeze <= 0) { inp.jump = Math.max(0, inp.jump - DT); inp.swing = Math.max(0, inp.swing - DT); } } }
       A.sick(world.p.sick > 0 && !world.over); if (world.over) { overT += dt; if (overT > 3) { overT = 0; gameOver(); } } else overT = 0;
-      const near = [world.p, ...world.balls, ...world.toys].filter((q) => q.y > 500), left = near.some((q) => q.x < box.sl + 400), right = near.some((q) => q.x > W - box.sr - 390); // see-through while something is behind them
+      const near = [world.p, ...world.balls, ...world.toys].filter((q) => q.y > 500), at = near.map((q) => q.x * T3.ZOOM), left = at.some((x) => x < box.sl + 390), right = at.some((x) => x > W - box.sr - 380); // see-through while something is behind them
       $('jump').classList.toggle('ghost', left); $('swing').classList.toggle('ghost', left); $('dpad').classList.toggle('ghost', right);
       view.update(dt, world);
     } else if (state === 'intro') {

@@ -1,9 +1,9 @@
 /* intro.js: the little film before every round. Triple T runs in, looks up, and the dogs rise behind him.
    It is timed to the boss music, which plays right through into the round: one bar is 1.6 s and the main tune lands at 3.2 s. */
 (function () {
-  const { lerp, clamp, ease, GROUND, Fx } = T3;
+  const { lerp, clamp, ease, GROUND, ZOOM, TOP, BOT } = T3;
   const part = (t, a, b) => clamp((t - a) / (b - a), 0, 1);
-  const RUN = 1.5, ZOOM = [2.35, 3.6], SEB = [2.9, 3.95], LICK = 4.25, COOKIE = 4.8, PEANUT = 5.6, DUCK = 6.75, END = 7.2;
+  const RUN = 1.5, BACK = [2.35, 3.6], SEB = [2.9, 3.95], LICK = 4.25, COOKIE = 4.8, PEANUT = 5.6, DUCK = 6.75, END = 7.2;
   let done;
 
   function begin(w, view) {
@@ -22,7 +22,7 @@
     view.act = { lx: lerp(side, 0, up), ly: lerp(0.1, -1, up), mood: t > 2.3 ? 'scared' : 'ok', pose: t > RUN && t < 2.3 ? 'idle' : t >= 2.3 ? 'hug' : null };
     view.shade = part(t, 1.95, 2.8) * (1 - part(t, 3.6, 4.4));
     // the camera pulls back
-    const z = lerp(2.7, 1, ease.io(part(t, ZOOM[0], ZOOM[1]))), k = (2.7 - z) / 1.7; view.cam = { z, x: lerp(p.x + 30, w.W / 2, k), y: lerp(GROUND - 96, 360, k) };
+    const z = lerp(2.7, ZOOM, ease.io(part(t, BACK[0], BACK[1]))), k = (2.7 - z) / (2.7 - ZOOM); view.cam = { z, x: lerp(p.x + 30, w.W / 2, k), y: lerp(GROUND - 96, (TOP + BOT) / 2, k) };
     // and there he is
     once('rumble', SEB[0] - 0.35, () => play('rumble', { gain: 0.9 })); if (t > SEB[0] - 0.3 && t < SEB[1]) view.shake = Math.max(view.shake, 7);
     view.rise = 640 * (1 - ease.out(part(t, SEB[0], SEB[1]))); once('up', SEB[0], () => view.dust(m, GROUND - 70, 14, 420)); once('growl', SEB[1], () => play('growl', { gain: 0.9 }));

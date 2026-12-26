@@ -1,13 +1,13 @@
 /* render.js: turns the world into a cartoon. Holds everything that is only for show: shake, dust, falling trees, toxic haze. */
 (function () {
-  const { INK, lerp, clamp, ease, rng, line, blob, oval, Fx, GROUND, H, TUNE } = T3;
+  const { INK, lerp, clamp, ease, rng, line, blob, oval, Fx, GROUND, H, TUNE, ZOOM, TOP, BOT } = T3;
   const SEB_Y = 578, SIZE = 170 / 400;
 
   class View {
     constructor(canvas) { this.cv = canvas; this.c = canvas.getContext('2d', { alpha: false }); this.bits = []; this.t = 0; this.shake = 0; this.quake = 0; this.tox = 0; this.haze = 0; this.crack = 0; this.yaw = 0; this.lx = 0; this.ly = 0; this.cheer = 0; this.cough = 0; this.coughT = 0; this.banner = null; this.iris = 1; this.irisTo = 1; this.beat = [0, 0, 0]; this.pop = 0; this.par = 0; this.helmet = 0; this.hud = false; this.title = 0; this.ins = { l: 0, r: 0, t: 0 }; this.cam = this.act = null; this.pups = []; this.rise = this.shade = 0; this.seen = {}; }
-    size(W, S, ins) {
-      this.W = W; this.S = S; this.ins = ins; this.cv.width = Math.round(W * S); this.cv.height = Math.round(H * S);
-      if (this.key !== W + '/' + S.toFixed(3)) { this.key = W + '/' + S.toFixed(3); this.L = T3.Scene.build(W, S, GROUND); if (!T3.scale || Math.abs(T3.scale / S - 1) > 0.12) T3.bakeAll(S); }
+    size(W, S, ins) { // W: the screen. WW: the park, which is wider
+      this.W = W; this.WW = W / ZOOM; this.S = S; this.ins = ins; this.cv.width = Math.round(W * S); this.cv.height = Math.round(H * S);
+      if (this.key !== W + '/' + S.toFixed(3)) { this.key = W + '/' + S.toFixed(3); this.L = T3.Scene.build(this.WW, S * ZOOM, TOP, BOT); if (!T3.scale || Math.abs(T3.scale / S - 1) > 0.12) T3.bakeAll(S); }
     }
     add(o) { this.bits.push(Object.assign({ x: 0, y: 0, vx: 0, vy: 0, g: 0, k: 0, life: 0.6, a: 0, va: 0, s: 1 }, o)); if (this.bits.length > 160) this.bits.shift(); }
     dust(x, y, n, spread, col) { for (let i = 0; i < n; i++) this.add({ kind: 'puff', x: x + (Math.random() - 0.5) * spread, y: y - Math.random() * 10, vx: (Math.random() - 0.5) * 260, vy: -30 - Math.random() * 70, life: 0.45 + Math.random() * 0.3, s: 13 + Math.random() * 15, col }); }
@@ -22,27 +22,28 @@
         case 'jump': this.dust(e.x, e.y, 4, 40); break;
         case 'jump2': this.add({ kind: 'ring', x: e.x, y: e.y, life: 0.3, s: 46 }); break;
         case 'land': if (e.x != null) this.dust(e.x, e.y, 5, 60); break;
-        case 'chomp': this.shake = Math.max(this.shake, 13); this.dust(e.x - 90, GROUND + 6, 6, 70); this.dust(e.x + 90, GROUND + 6, 6, 70); this.say('CHOMP!', clamp(e.x, 170, this.W - 170), 300, 74, '#fff6d8', { edge: '#c8321f', life: 0.7 }); break;
-        case 'bonk': this.shake = Math.max(this.shake, 10); this.cheer = 1.1; this.add({ kind: 'burst', x: e.x, y: e.y, life: 0.28, s: 100 }); this.stars(e.x, e.y, 10, 330); this.say('BONK!', clamp(e.x, 170, this.W - 170), e.y - 40, 92, '#ffe14d', { edge: '#d8432f' }); this.say('+' + e.points + '   heart +' + e.meter + '%', clamp(e.x, 220, this.W - 220), e.y + 42, 40, '#fff6d8', { life: 1.4 }); break;
-        case 'batted': this.cheer = 0.7; this.add({ kind: 'burst', x: e.x, y: e.y, life: 0.2, s: 60 }); this.say('HOME RUN!  +' + e.points, clamp(e.x, 220, this.W - 220), e.y - 70, 46, '#ffe14d', { edge: '#4c7d1c' }); break;
+        case 'chomp': this.shake = Math.max(this.shake, 13); this.dust(e.x - 90, GROUND + 6, 6, 70); this.dust(e.x + 90, GROUND + 6, 6, 70); this.say('CHOMP!', clamp(e.x, 170, this.WW - 170), 300, 74, '#fff6d8', { edge: '#c8321f', life: 0.7 }); break;
+        case 'bonk': this.shake = Math.max(this.shake, 10); this.cheer = 1.1; this.add({ kind: 'burst', x: e.x, y: e.y, life: 0.28, s: 100 }); this.stars(e.x, e.y, 10, 330); this.say('BONK!', clamp(e.x, 170, this.WW - 170), e.y - 40, 92, '#ffe14d', { edge: '#d8432f' }); this.say('+' + e.points + '   heart +' + e.meter + '%', clamp(e.x, 220, this.WW - 220), e.y + 42, 40, '#fff6d8', { life: 1.4 }); break;
+        case 'batted': this.cheer = 0.7; this.add({ kind: 'burst', x: e.x, y: e.y, life: 0.2, s: 60 }); this.say('HOME RUN!  +' + e.points, clamp(e.x, 220, this.WW - 220), e.y - 70, 46, '#ffe14d', { edge: '#4c7d1c' }); break;
         case 'clang': this.shake = Math.max(this.shake, 5); this.stars(e.x, e.y, 5, 220); this.say('CLANG!', e.x, e.y - 50, 58, '#e8f0f2', { edge: '#5c6a70', life: 0.7 }); break;
         case 'hurt': this.shake = Math.max(this.shake, 15); this.beat[Math.max(0, e.hearts)] = 1; this.stars(e.x, e.y, 6, 260); break;
-        case 'poison': for (let i = 0; i < 12; i++) this.add({ kind: 'puff', x: e.x, y: e.y, vx: (Math.random() - 0.5) * 520, vy: (Math.random() - 0.5) * 420, life: 0.6, s: 20 + Math.random() * 20, col: '#a5cc3c' }); this.say('EWWW!', clamp(e.x, 150, this.W - 150), e.y - 90, 70, '#dff06a', { edge: '#3f6416' }); this.coughT = 0.25; break;
+        case 'poison': for (let i = 0; i < 12; i++) this.add({ kind: 'puff', x: e.x, y: e.y, vx: (Math.random() - 0.5) * 520, vy: (Math.random() - 0.5) * 420, life: 0.6, s: 20 + Math.random() * 20, col: '#a5cc3c' }); this.say('EWWW!', clamp(e.x, 150, this.WW - 150), e.y - 90, 70, '#dff06a', { edge: '#3f6416' }); this.coughT = 0.25; break;
         case 'toy': this.seen[e.k] = (this.seen[e.k] || 0) + 1; break;
-        case 'trip': this.stars(e.x, e.y, 6, 260); if (e.by === 'sprinkler') for (let i = 0; i < 10; i++) this.add({ kind: 'drop', x: e.x, y: e.y, vx: (Math.random() - 0.5) * 460, vy: -120 - Math.random() * 380, g: 1500, life: 0.7, s: 7 + Math.random() * 7 }); this.say({ tennis: 'OOF!', frisbee: 'FWAP!', sprinkler: 'SPLOOSH!', mess: 'EW, SQUISH!' }[e.by], clamp(e.x, 190, this.W - 190), e.y - 100, 60, '#fff6d8', { edge: e.by === 'sprinkler' ? '#2f78a8' : e.by === 'mess' ? '#7a4a24' : '#c8321f', life: 0.9 }); break;
+        case 'trip': this.stars(e.x, e.y, 6, 260); if (e.by === 'sprinkler') for (let i = 0; i < 10; i++) this.add({ kind: 'drop', x: e.x, y: e.y, vx: (Math.random() - 0.5) * 460, vy: -120 - Math.random() * 380, g: 1500, life: 0.7, s: 7 + Math.random() * 7 }); this.say({ tennis: 'OOF!', frisbee: 'FWAP!', sprinkler: 'SPLOOSH!', mess: 'EW, SQUISH!' }[e.by], clamp(e.x, 190, this.WW - 190), e.y - 100, 60, '#fff6d8', { edge: e.by === 'sprinkler' ? '#2f78a8' : e.by === 'mess' ? '#7a4a24' : '#c8321f', life: 0.9 }); break;
         case 'bump': this.stars(e.x, e.y - 50, 3, 150); break;
-        case 'swat': this.add({ kind: 'burst', x: e.x, y: e.y, life: 0.2, s: 50 }); this.say('+' + e.points, clamp(e.x, 120, this.W - 120), e.y - 60, 52, '#ffe14d', { edge: '#4c7d1c' }); break;
+        case 'swat': this.add({ kind: 'burst', x: e.x, y: e.y, life: 0.2, s: 50 }); this.say('+' + e.points, clamp(e.x, 120, this.WW - 120), e.y - 60, 52, '#ffe14d', { edge: '#4c7d1c' }); break;
         case 'bounce': this.dust(e.x, Math.min(e.y + 40, GROUND), 3, 40, '#bfdc63'); break;
         case 'ball-pop': for (let i = 0; i < 9; i++) this.add({ kind: i % 3 ? 'puff' : 'fish', x: e.x, y: e.y, vx: (Math.random() - 0.5) * 380, vy: -Math.random() * 260, g: i % 3 ? 0 : 900, va: 6, life: 0.6, s: i % 3 ? 22 : 0.6, col: '#a5cc3c' }); break;
         case 'cookie': this.warn('STINK ALERT!', "Cookie's breath: dodge it or bat it back", -1, '#c9ea4e'); break;
         case 'cookie-inhale': this.coughT = Math.min(this.coughT || 9, 0.15); break;
         case 'peanut': this.warn('BIG BARK COMING!', 'Hide on the left of something tall', 1, '#ffc23d'); break;
+        case 'new': { const [a, b] = { hurdle: ['HURDLES!', 'Jump over them'], hydrant: ['FIRE HYDRANT!', 'Jump over it'], tennis: ['TENNIS BALLS!', 'Jump over them or bat them away'], mess: ['WATCH YOUR STEP!', 'Somebody left a surprise'], frisbee: ['FRISBEES!', 'Keep your feet on the ground'], sprinkler: ['SPRINKLERS!', 'Step away when one pops up'] }[e.k]; if (!this.banner || this.banner.k > 1.4) this.warn(a, b, 0, '#ffce54'); break; }
         case 'peanut-inhale': this.rumble = 1; break;
         case 'peanut-blow': this.rumble = 0; this.shake = 30; this.quake = 1; this.crack = 1; this.crackSeed = (Math.random() * 1e6) | 0; this.topple(); break;
         case 'bark-block': this.dust(e.x, e.y, 5, 60); break;
         case 'barked': this.stars(e.x, e.y, 8, 380); break;
         case 'wall': this.shake = 24; this.add({ kind: 'burst', x: e.x + 14, y: e.y, life: 0.3, s: 120 }); this.say('SPLAT!', 190, e.y - 120, 80, '#fff6d8', { edge: '#c8321f' }); this.dust(e.x, e.y, 8, 60); break;
-        case 'heart': case 'spare': this.pop = 1; for (let i = 0; i < 7; i++) this.add({ kind: 'heart', x: e.x, y: e.y + 40, vx: (Math.random() - 0.5) * 300, vy: -220 - Math.random() * 200, g: 420, life: 1, s: 0.4 + Math.random() * 0.3 }); this.say(e.type === 'heart' ? 'HEART BACK!' : 'BONUS +' + e.points, clamp(e.x, 230, this.W - 230), e.y - 20, 62, '#ff8a80', { edge: '#8c1c1c', life: 1.4 }); break;
+        case 'heart': case 'spare': this.pop = 1; for (let i = 0; i < 7; i++) this.add({ kind: 'heart', x: e.x, y: e.y + 40, vx: (Math.random() - 0.5) * 300, vy: -220 - Math.random() * 200, g: 420, life: 1, s: 0.4 + Math.random() * 0.3 }); this.say(e.type === 'heart' ? 'HEART BACK!' : 'BONUS +' + e.points, clamp(e.x, 230, this.WW - 230), e.y - 20, 62, '#ff8a80', { edge: '#8c1c1c', life: 1.4 }); break;
         case 'shuffle': e.props.forEach((q) => this.dust(q.x, GROUND - q.h * 0.4, 8, 120)); break;
         case 'prop': this.dust(e.x, GROUND, 7, e.w); this.shake = Math.max(this.shake, 5); break;
         case 'helmet': this.helmet = 1; break;
@@ -51,7 +52,7 @@
     }
     topple() { // the wave rolls right to left, so the trees go down in that order
       const pick = (near, n) => this.L.trees.filter((q) => q.st === 'up' && q.near === near).sort(() => Math.random() - 0.5).slice(0, n);
-      pick(true, 2).concat(pick(false, 2)).forEach((q) => { q.st = 'wait'; q.t = 0.1 + (1 - q.x / this.W) * 0.7; });
+      pick(true, 2).concat(pick(false, 2)).forEach((q) => { q.st = 'wait'; q.t = 0.1 + (1 - q.x / this.WW) * 0.7; });
     }
     update(dt, w) {
       this.t += dt; const p = w.p, s = w.s, k = (r) => 1 - Math.exp(-dt * r);
@@ -63,7 +64,7 @@
       if (!sick && this.coughT <= -5) this.coughT = 9;
       if (this.banner) { this.banner.k += dt; if (this.banner.k > this.banner.life) this.banner = null; }
       this.yaw += ((s.st === 'psych' ? s.look : clamp((p.x - s.x) / 500, -0.6, 0.6)) - this.yaw) * k(16);
-      this.par += (clamp((p.x / this.W - 0.5) * -34, -17, 17) - this.par) * k(3);
+      this.par += (clamp((p.x / this.WW - 0.5) * -34, -17, 17) - this.par) * k(3);
       // Triple T keeps his eye on whatever is about to get him
       let tx = s.x, ty = w.headY(); if (w.balls[0]) { tx = w.balls[0].x; ty = w.balls[0].y; } else if (w.peanut && w.peanut.st !== 'out') { tx = w.peanut.x; ty = w.peanut.y; } else if (w.cookie && w.cookie.st !== 'out') { tx = w.cookie.x; ty = w.cookie.y; }
       const d = Math.hypot(tx - p.x, ty - p.y + 110) || 1; this.lx += ((tx - p.x) / d - this.lx) * k(9); this.ly += ((ty - p.y + 110) / d - this.ly) * k(9);
@@ -77,23 +78,23 @@
 
     /* ------------------------------------------------ painting */
     draw(w) {
-      const c = this.c, t = this.t, S = this.S, L = this.L, W = this.W, f = (t * 9) | 0, p = w.p, s = w.s, still = T3.calm;
+      const c = this.c, t = this.t, S = this.S, L = this.L, W = this.WW, sw = this.W, f = (t * 9) | 0, p = w.p, s = w.s, still = T3.calm;
       const sh = still ? 0 : this.shake, ox = Math.sin(t * 71) * sh * 0.8 + Math.sin(t * 43) * sh * 0.4, oy = Math.cos(t * 83) * sh * 0.8, gy = still ? 0 : Math.abs(Math.sin(t * 26)) * this.quake * 20;
-      const img = (k, x, y, W2, H2) => c.drawImage(k, x, y, W2 || k.width / S, H2 || k.height / S);
+      const img = (k, x, y, W2, H2) => c.drawImage(k, x, y, W2 || k.width / L.s, H2 || k.height / L.s);
       c.setTransform(S, 0, 0, S, 0, 0);
-      if (this.tox > 0.02 && !still) { c.translate(W / 2, H / 2); c.rotate(Math.sin(t * 1.9) * 0.012 * this.tox); c.scale(1 + 0.03 * this.tox + Math.sin(t * 2.6) * 0.01 * this.tox, 1 + 0.03 * this.tox); c.translate(-W / 2, -H / 2); }
-      if (this.cam) { const q = this.cam, hw = W / 2 / q.z, hh = H / 2 / q.z; c.translate(W / 2, H / 2); c.scale(q.z, q.z); c.translate(-clamp(q.x, hw, W - hw), -clamp(q.y, hh, H - hh)); }
-      img(L.sky, 0, 0, W, H);
+      if (this.tox > 0.02 && !still) { c.translate(sw / 2, H / 2); c.rotate(Math.sin(t * 1.9) * 0.012 * this.tox); c.scale(1 + 0.03 * this.tox + Math.sin(t * 2.6) * 0.01 * this.tox, 1 + 0.03 * this.tox); c.translate(-sw / 2, -H / 2); }
+      this.lens(c);
+      img(L.sky, 0, TOP);
       for (const [x0, y, v, z] of [[0.1, 30, 9, 1], [0.6, 84, 6, 0.8], [1.05, 12, 12, 0.7]]) { const x = ((x0 * W + t * v) % (W + 560)) - 520; c.globalAlpha = 0.92; img(L.cloud, x, y, 520 * z, 170 * z); } c.globalAlpha = 1;
       c.save(); c.translate(ox * 0.4 + this.par * 0.5, oy * 0.4);
       const trees = (near) => { for (const q of L.trees) if (q.near === near) { c.save(); c.translate(q.x, q.y); c.fillStyle = 'rgba(50,62,30,.28)'; if (near) { c.beginPath(); c.ellipse(-q.a * 90, 2, 40 + q.a * 90, 8, 0, 0, 7); c.fill(); } c.rotate(-q.a + Math.sin(t * 1.1 + q.x) * 0.012 + this.shake * 0.0026 * Math.sin(t * 50 + q.x)); c.scale(q.k, q.k); img(L.tree[q.art], -100, -262, 200, 270); c.restore(); } };
       trees(false); c.restore();
-      c.save(); c.translate(ox * 0.6 + this.par, oy * 0.6 - gy * 0.3); img(L.back, -30, 0); trees(true); c.restore();
+      c.save(); c.translate(ox * 0.6 + this.par, oy * 0.6 - gy * 0.3); img(L.back, -30, TOP); trees(true); c.restore();
       c.save(); c.translate(ox, oy);
       const front = ['lunge', 'stuck', 'rise'].includes(s.st), hd = this.headLook(w);
       this.seb(c, w, f, hd, front, gy);
       for (const q of this.pups) { c.save(); c.translate(q.x, q.y + Math.sin(t * 6 + q.fl) * 4); c.scale(q.fl * 0.92, 0.92); q.art.draw(c, { i: f, t, mode: 'idle', k: 0 }); c.restore(); }
-      c.save(); c.translate(0, -gy * 0.6); img(L.ground, 0, 0); if (this.crack > 0) this.cracks(c); c.restore();
+      c.save(); c.translate(0, -gy * 0.6); img(L.ground, -40, TOP); if (this.crack > 0) this.cracks(c); c.restore();
       for (const [g, art, fl] of [[w.cookie, T3.Cookie, -1], [w.peanut, T3.Peanut, 1]]) if (g) { c.save(); c.translate(g.x, g.y + Math.sin(t * 7) * 4); const z = 0.8 * (1 + (g.st === 'inhale' ? ease.out(g.k) * 0.09 : g.st === 'blow' ? 0.1 : 0)); c.scale(fl * z, z); if (g.st === 'dizzy') c.rotate(Math.sin(t * 14) * 0.1 + 0.2); art.draw(c, { i: f, t, mode: g.st === 'inhale' ? 'inhale' : g.st === 'blow' ? 'blow' : g.st === 'dizzy' ? 'dizzy' : 'idle', k: Math.min(1, g.k / 0.8) }); c.restore(); if (g.st === 'dizzy') this.orbit(c, g.x, g.y - 120, 74, f); if (g === w.peanut && g.st === 'inhale') this.suck(c, g, t); }
       for (const q of w.props) { c.save(); c.translate(q.x, GROUND + 6 - q.up - gy * 0.9); if (q.up <= 0) { c.fillStyle = 'rgba(40,24,14,.26)'; c.beginPath(); c.ellipse(0, 4, q.w * 0.56, 10, 0, 0, 7); c.fill(); } const b = Math.sin(q.wob * 13) * q.wob * 0.06; c.scale(1 + b, 1 - b); c.rotate(Math.sin(q.wob * 20) * q.wob * 0.025); if (q.flat) c.scale(1.35, 0.28); T3.Scene.drawProp(c, q.k, f); c.restore(); }
       if (s.st === 'windup' || s.st === 'lunge') { // the shadow of the head, growing on the ground
@@ -106,17 +107,21 @@
       for (const b of w.barks) Fx.bark(c, f, b, t);
       if (s.st === 'dizzy') this.orbit(c, s.x, w.headY() - 176, 120, f);
       this.particles(c, f);
-      if (this.shade > 0) { c.globalCompositeOperation = 'multiply'; c.fillStyle = `rgba(84,58,70,${this.shade * 0.7})`; c.fillRect(-60, -60, W + 120, H + 120); c.globalCompositeOperation = 'source-over'; }
-      c.save(); c.translate(this.par * -1.6, 0); img(L.front, 0, 0); c.restore();
+      if (this.shade > 0) { c.globalCompositeOperation = 'multiply'; c.fillStyle = `rgba(84,58,70,${this.shade * 0.7})`; c.fillRect(-60, TOP - 60, W + 120, BOT - TOP + 120); c.globalCompositeOperation = 'source-over'; }
+      c.save(); c.translate(this.par * -1.6, 0); img(L.front, 0, TOP); c.restore();
       c.restore();
       c.setTransform(S, 0, 0, S, 0, 0);
       this.toxic(c, w, t, f);
-      img(L.vig, 0, 0, W, H); this.film(c, t);
+      img(L.vig, 0, 0, sw, H); this.film(c, t);
       if (this.hud) this.gauges(c, w, t, f); if (this.banner && this.hud) this.sign(c, t);
       if (this.title > 0) this.titleCard(c, t);
       if (this.iris < 1) this.irisOut(c);
-      if (this.nap) for (let i = 0; i < 3; i++) { const u = (this.nap * 0.35 + i / 3) % 1; c.save(); c.globalAlpha = Math.sin(u * Math.PI); c.translate(s.x + 90 + u * 110 + Math.sin(u * 9) * 14, w.headY() - 90 - u * 130); c.rotate(0.2); Fx.lettering(c, 'Z', 40 + u * 56, '#fff6d8'); c.restore(); }
+      if (this.nap) this.lens(c); if (this.nap) for (let i = 0; i < 3; i++) { const u = (this.nap * 0.35 + i / 3) % 1; c.save(); c.globalAlpha = Math.sin(u * Math.PI); c.translate(s.x + 90 + u * 110 + Math.sin(u * 9) * 14, w.headY() - 90 - u * 130); c.rotate(0.2); Fx.lettering(c, 'Z', 40 + u * 56, '#fff6d8'); c.restore(); }
     }
+    // where the camera is: pulled back to see the whole park, unless the title screen or the film says otherwise
+    get view() { const q = this.cam || { z: ZOOM, x: this.WW / 2, y: (TOP + BOT) / 2 }, hw = this.W / 2 / q.z, hh = H / 2 / q.z; return { z: q.z, x: clamp(q.x, hw, this.WW - hw), y: clamp(q.y, TOP + hh, BOT - hh) }; }
+    lens(c) { const q = this.view; c.translate(this.W / 2, H / 2); c.scale(q.z, q.z); c.translate(-q.x, -q.y); }
+    toScreen(x, y) { const q = this.view; return { x: this.W / 2 + (x - q.x) * q.z, y: H / 2 + (y - q.y) * q.z }; }
     titleCard(c, t) {
       const x = this.ins.l + (this.W - this.ins.l) * 0.31, y = 196 + this.ins.t * 0.5, k = ease.back(this.title); c.save(); c.translate(x, y); c.scale(k, k);
       const L = 'TRIPLE T', w = [84, 88, 56, 84, 74, 74, 38, 86], sum = w.reduce((a, b) => a + b); let q = -sum / 2;
@@ -185,26 +190,26 @@
     toys(c, w, f, t) {
       for (const o of w.toys) {
         if (o.k === 'sprinkler') { c.save(); c.translate(o.x, GROUND + 6); Fx.sprinkler(c, f, o.wait > 0 ? 0 : o.h, t, o.wait > 0); c.restore(); if (o.wait > 0) this.sign2(c, o, o.x, GROUND - 190, t, f, 'MOVE!'); continue; }
-        if (o.wait > 0) { this.sign2(c, o, o.side < 0 ? this.ins.l + 74 : this.W - this.ins.r - 74, 432, t, f, o.k === 'tennis' ? 'JUMP!' : "DON'T JUMP!"); continue; }
+        if (o.wait > 0) { this.sign2(c, o, o.side < 0 ? (this.ins.l + 74) / ZOOM : this.WW - (this.ins.r + 74) / ZOOM, 432, t, f, o.k === 'tennis' ? 'JUMP!' : "DON'T JUMP!"); continue; }
         if (!o.gone) { const y = GROUND + 6; c.fillStyle = 'rgba(40,20,10,.3)'; c.beginPath(); c.ellipse(o.x, y, o.r * clamp(1.1 - (y - o.y) / 500, 0.4, 1), 7, 0, 0, 7); c.fill(); }
         c.save(); c.translate(o.x, o.y); if (!o.gone) { c.lineCap = 'round'; const d = -Math.sign(o.vx); for (const [yy, L] of [[-14, 60], [2, 86], [17, 52]]) { c.strokeStyle = 'rgba(255,246,216,.75)'; c.lineWidth = 5; c.beginPath(); c.moveTo(d * (o.r + 12), yy * (o.k === 'tennis' ? 1 : 0.6)); c.lineTo(d * (o.r + 12 + L), yy * (o.k === 'tennis' ? 1 : 0.6)); c.stroke(); } }
         if (o.k === 'tennis') { c.rotate(o.a); Fx.tennis(c, f); } else { c.rotate(o.gone ? o.a : Math.sin(o.t * 5) * 0.1 - 0.08 * Math.sign(o.vx)); Fx.frisbee(c, f); } c.restore();
       }
     }
     sign2(c, o, x, y, t, f, text) {
-      const z = 1 + Math.sin(t * 16) * 0.07; c.save(); c.translate(x, y); c.scale(z, z);
+      const z = 1.12 + Math.sin(t * 16) * 0.07; c.save(); c.translate(x, y); c.scale(z, z);
       if (o.k !== 'sprinkler') { c.beginPath(); c.arc(0, 0, 46, 0, 7); c.fillStyle = '#ffce54'; c.fill(); c.lineWidth = 7; c.strokeStyle = INK; c.stroke(); c.save(); c.scale(0.86, 0.86); if (o.k === 'tennis') Fx.tennis(c, f); else { c.scale(0.8, 0.8); Fx.frisbee(c, f); } c.restore(); }
       else { c.beginPath(); c.moveTo(-26, -8); c.lineTo(26, -8); c.lineTo(0, 28); c.closePath(); c.lineJoin = 'round'; c.lineWidth = 14; c.strokeStyle = INK; c.stroke(); c.fillStyle = '#7cc8ee'; c.fill(); }
       if ((this.seen[o.k] || 0) <= 3) { c.font = '40px Ranchers, serif'; const wide = c.measureText(text).width / 2; c.translate(o.side ? -o.side * (wide + 66) : 0, o.side ? 0 : -44); Fx.lettering(c, text, 40, '#fffaf0'); } c.restore();
     }
     orbit(c, x, y, R, f) { const r = rng(880 + f % 3); for (let i = 0; i < 5; i++) { const a = this.t * 4.6 + i * 1.257; c.save(); c.translate(x + Math.cos(a) * R, y + Math.sin(a) * R * 0.28); c.rotate(a); c.scale(0.9 + Math.sin(a) * 0.25, 0.9 + Math.sin(a) * 0.25); if (i % 2) { c.scale(0.42, 0.42); T3.bone(c, r, '#fbf1d8', 8); } else Fx.star(c, r, 17); c.restore(); } }
     suck(c, g, t) { c.lineCap = 'round'; for (let i = 0; i < 12; i++) { const u = (t * 1.7 + i * 0.137) % 1, a = Math.PI + (i / 11 - 0.5) * 1.9, d = 120 + (1 - u) * 300; c.globalAlpha = u * 0.7; c.strokeStyle = '#fff6d8'; c.lineWidth = 5; c.beginPath(); c.moveTo(g.x + Math.cos(a) * d, g.y + Math.sin(a) * d * 0.8); c.lineTo(g.x + Math.cos(a) * (d + 46), g.y + Math.sin(a) * (d + 46) * 0.8); c.stroke(); } c.globalAlpha = 1; }
-    cracks(c) { const r = rng(this.crackSeed); c.globalAlpha = Math.min(1, this.crack * 2); for (let k = 0; k < 6; k++) { let x = (k + 0.2 + r() * 0.6) / 6 * this.W, y = GROUND - 52 + r() * 10; const p = [[x, y]]; for (let i = 0; i < 7; i++) { x += (r() - 0.5) * 60; y += 11 + r() * 12; p.push([x, y]); } for (const [lw, col] of [[9, '#3a2012'], [3, '#140a06']]) { c.beginPath(); p.forEach((q, i) => (i ? c.lineTo(q[0], q[1]) : c.moveTo(q[0], q[1]))); c.lineWidth = lw; c.lineJoin = 'miter'; c.strokeStyle = col; c.stroke(); } } c.globalAlpha = 1; }
+    cracks(c) { const r = rng(this.crackSeed); c.globalAlpha = Math.min(1, this.crack * 2); for (let k = 0; k < 6; k++) { let x = (k + 0.2 + r() * 0.6) / 6 * this.WW, y = GROUND - 52 + r() * 10; const p = [[x, y]]; for (let i = 0; i < 7; i++) { x += (r() - 0.5) * 60; y += 11 + r() * 12; p.push([x, y]); } for (const [lw, col] of [[9, '#3a2012'], [3, '#140a06']]) { c.beginPath(); p.forEach((q, i) => (i ? c.lineTo(q[0], q[1]) : c.moveTo(q[0], q[1]))); c.lineWidth = lw; c.lineJoin = 'miter'; c.strokeStyle = col; c.stroke(); } } c.globalAlpha = 1; }
     particles(c, f) {
       const r = rng(900 + f % 3); for (const b of this.bits) { const u = b.k / b.life; c.save(); c.translate(b.x, b.y); c.rotate(b.a);
         if (b.kind === 'puff') Fx.puff(c, r, b.s * (0.7 + u * 0.8), (1 - u) * 0.9, b.col); else if (b.kind === 'star') { c.globalAlpha = Math.min(1, (1 - u) * 2.5); Fx.star(c, r, b.s); }
         else if (b.kind === 'burst') { const z = 0.6 + ease.out(u) * 0.6; c.scale(z, z); c.globalAlpha = Math.min(1, (1 - u) * 3); Fx.burst(c, r, b.s, 10, '#ffd54a'); Fx.burst(c, r, b.s * 0.62, 9, '#fff9e2', '#e2503a'); }
-        else if (b.kind === 'text') { const z = ease.back(Math.min(1, b.k / 0.16)); c.scale(z, z); c.globalAlpha = Math.min(1, (1 - u) * 3.5); Fx.lettering(c, b.text, b.size, b.fill, { edge: b.edge }); }
+        else if (b.kind === 'text') { const z = ease.back(Math.min(1, b.k / 0.16)); c.scale(z, z); c.globalAlpha = Math.min(1, (1 - u) * 3.5); Fx.lettering(c, b.text, b.size * 1.12, b.fill, { edge: b.edge }); }
         else if (b.kind === 'drop') { c.globalAlpha = Math.min(1, (1 - u) * 2); oval(c, r, 0, 0, b.s, b.s * 1.2, { fill: '#a9def5', lw: 3.4 }); }
         else if (b.kind === 'ring') { c.globalAlpha = 1 - u; c.lineWidth = 7 * (1 - u) + 1; c.strokeStyle = '#fff6d8'; c.beginPath(); c.ellipse(0, 0, b.s * (0.5 + u), 13 * (0.5 + u), 0, 0, 7); c.stroke(); }
         else if (b.kind === 'heart') { c.globalAlpha = 1 - u; Fx.heart(c, r, b.s, true); } else if (b.kind === 'fish') { c.globalAlpha = 1 - u; c.scale(b.s, b.s); Fx.fish(c, f); }

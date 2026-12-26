@@ -38,20 +38,21 @@
   }
   const G1 = ['#8fa56b', '#c3cd86', '#5f7c50'], G2 = ['#a9b58a', '#cfd5a8', '#869a74'], G3 = ['#7b9460', '#b1be76', '#4c6a47'], AUT = ['#c99a55', '#ebc479', '#9f7038'];
 
-  function layer(W, h, s, fn) { const k = document.createElement('canvas'); k.width = Math.ceil(W * s); k.height = Math.ceil(h * s); const c = k.getContext('2d'); c.scale(s, s); fn(c); return k; }
+  function layer(W, h, s, fn, top) { const k = document.createElement('canvas'); k.width = Math.ceil(W * s); k.height = Math.ceil(h * s); const c = k.getContext('2d'); c.scale(s, s); c.translate(0, -(top || 0)); fn(c); return k; }
 
-  function build(W, s, GROUND) {
-    const L = {}, HOR = 400;
-    L.sky = layer(W, H, s, (c) => {
+  // W: how wide the park is. TOP and BOT: how much of it can be seen, up and down
+  function build(W, s, TOP, BOT) {
+    const L = { s }, HOR = 400, GROUND = T3.GROUND, tall = BOT - TOP;
+    L.sky = layer(W, tall, s, (c) => {
       const r = rng(7), g = c.createLinearGradient(0, 0, 0, HOR + 60);
-      g.addColorStop(0, '#9fc3bd'); g.addColorStop(0.5, '#d3dcc0'); g.addColorStop(1, '#f5e4b8'); c.fillStyle = g; c.fillRect(0, 0, W, H);
-      for (let i = 0; i < 90; i++) wc(c, r, r() * W, r() * HOR, 60 + r() * 130, 16 + r() * 34, ['#fdf3d4', '#8fb8b6', '#f3d9a2', '#c5d6c2'][(r() * 4) | 0], 0.05, 3);
-      const sx = W * 0.7, sy = 118; let q = c.createRadialGradient(sx, sy, 10, sx, sy, 330); q.addColorStop(0, 'rgba(255,246,208,.95)'); q.addColorStop(0.2, 'rgba(255,240,190,.6)'); q.addColorStop(1, 'rgba(255,240,190,0)'); c.fillStyle = q; c.fillRect(0, 0, W, HOR + 60);
-      c.save(); c.translate(sx, sy); c.globalAlpha = 0.16; c.fillStyle = '#fff6d2'; for (let i = 0; i < 16; i++) { c.rotate(6.283 / 16); c.beginPath(); c.moveTo(0, 0); c.lineTo(900, -52); c.lineTo(900, 52); c.fill(); } c.restore();
+      g.addColorStop(0, '#9fc3bd'); g.addColorStop(0.5, '#d3dcc0'); g.addColorStop(1, '#f5e4b8'); c.fillStyle = g; c.fillRect(0, TOP, W, tall);
+      for (let i = 0; i < 90; i++) wc(c, r, r() * W, TOP + r() * (HOR - TOP), 60 + r() * 130, 16 + r() * 34, ['#fdf3d4', '#8fb8b6', '#f3d9a2', '#c5d6c2'][(r() * 4) | 0], 0.05, 3);
+      const sx = W * 0.7, sy = 118; let q = c.createRadialGradient(sx, sy, 10, sx, sy, 330); q.addColorStop(0, 'rgba(255,246,208,.95)'); q.addColorStop(0.2, 'rgba(255,240,190,.6)'); q.addColorStop(1, 'rgba(255,240,190,0)'); c.fillStyle = q; c.fillRect(0, TOP, W, HOR + 60 - TOP);
+      c.save(); c.translate(sx, sy); c.globalAlpha = 0.16; c.fillStyle = '#fff6d2'; for (let i = 0; i < 16; i++) { c.rotate(6.283 / 16); c.beginPath(); c.moveTo(0, 0); c.lineTo(W, -W * 0.058); c.lineTo(W, W * 0.058); c.fill(); } c.restore();
       c.globalAlpha = 0.95; oval(c, r, sx, sy, 44, 44, { fill: '#fff4cb', lw: 2.6, ink: 'rgba(170,120,50,.5)' }); c.globalAlpha = 1;
       // skyline beyond the trees
       let x = -20; while (x < W + 40) { const w = 34 + r() * 46, h = 56 + r() * 120; c.fillStyle = '#a5bdb2'; c.globalAlpha = 0.75; c.fillRect(x, HOR - 34 - h, w, h + 60); c.globalAlpha = 0.5; c.fillStyle = '#e9e3bf'; for (let a = 8; a < w - 9; a += 13) for (let b = 12; b < h; b += 18) if (r() < 0.55) c.fillRect(x + a, HOR - 34 - h + b, 6, 9); c.globalAlpha = 0.5; c.strokeStyle = '#6f8a80'; c.lineWidth = 2; c.strokeRect(x, HOR - 34 - h, w, h + 60); c.globalAlpha = 1; x += w + r() * 14 - 4; }
-    });
+    }, TOP);
     L.cloud = layer(520, 170, s, (c) => {
       const r = rng(12); for (const [x, y, k] of [[150, 100, 1], [390, 78, 0.72]]) {
         const p = [[x - 120 * k, y + 28 * k], [x - 92 * k, y - 14 * k], [x - 36 * k, y - 46 * k], [x + 28 * k, y - 40 * k], [x + 80 * k, y - 12 * k], [x + 118 * k, y + 26 * k], [x, y + 38 * k]];
@@ -59,9 +60,9 @@
       }
     });
     L.tree = [0, 1, 2].map((n) => layer(200, 270, s, (c) => { const r = rng(70 + n); trunk(c, r, 100, 110, 262, 13, 4); foliage(c, r, 100, 86, [74, 62, 82][n], [76, 84, 66][n], [G2, G1, AUT][n], { n: 44, step: 30, lw: 2.6, ink: 'rgba(60,72,46,.6)' }); }));
-    L.trees = []; for (let i = 0, n = Math.round(W / 175); i < n; i++) { const r = rng(90 + i), x = (i + 0.5) / n * W + (r() - 0.5) * 60; L.trees.push({ x, y: HOR + 4, k: 0.8 + r() * 0.35, art: i % 5 === 3 ? 2 : i % 2, near: false, a: 0, v: 0, st: 'up', t: 0 }); }
+    L.trees = []; for (let i = 0, n = Math.round(W / 205); i < n; i++) { const r = rng(90 + i), x = (i + 0.5) / n * W + (r() - 0.5) * 60; L.trees.push({ x, y: HOR + 4, k: 0.8 + r() * 0.35, art: i % 5 === 3 ? 2 : i % 2, near: false, a: 0, v: 0, st: 'up', t: 0 }); }
     [[0.17, 1.2, 1], [0.52, 1.05, 0], [0.7, 1.22, 2], [0.85, 1.08, 1]].forEach(([f, k, art]) => L.trees.push({ x: f * W, y: HOR + 62, k, art, near: true, a: 0, v: 0, st: 'up', t: 0 }));
-    L.back = layer(W + 60, H, s, (c) => {
+    L.back = layer(W + 60, tall, s, (c) => {
       const r = rng(21), w = W + 60;
       for (let x = -30; x < w + 60; x += 74 + r() * 34) foliage(c, r, x, HOR - 30 - r() * 34, 74 + r() * 26, 62 + r() * 26, r() < 0.14 ? AUT : G2, { n: 22, lw: 2, ink: 'rgba(80,96,66,.45)' });
       // lawn
@@ -94,33 +95,34 @@
       // hedge behind the action
       for (let x = -20; x < w + 60; x += 112 + r() * 60) if (Math.abs(x - gx - 90) > 170) foliage(c, r, x, HOR + 74 + r() * 12, 70 + r() * 24, 34 + r() * 12, r() < 0.5 ? G1 : G3, { n: 20, step: 24, lw: 2.6 });
       for (let i = 0; i < 26; i++) { const x = r() * w, y = HOR + 104 + r() * 60; for (let k = 0; k < 5; k++) oval(c, r, x + Math.cos(k * 1.256) * 5, y + Math.sin(k * 1.256) * 5, 3.6, 3.6, { fill: ['#fff3d2', '#e9a13b', '#d8654a'][i % 3], lw: 0, w: 1 }); }
-    });
-    L.ground = layer(W, H, s, (c) => {
+    }, TOP);
+    L.ground = layer(W + 80, tall + 50, s, (c) => { // a little too big all round, so no edge shows when the park shakes
+      c.translate(40, 0);
       const r = rng(33), y = GROUND - 64;
       const g = c.createLinearGradient(0, y, 0, H); g.addColorStop(0, '#d6ae72'); g.addColorStop(0.5, '#cb9c62'); g.addColorStop(0.66, '#8f6039'); g.addColorStop(1, '#4e311f');
-      const top = []; for (let x = -20; x <= W + 60; x += 60) top.push([x, y + (r() - 0.5) * 7]);
-      const shape = () => { c.beginPath(); trace(c, top, false); c.lineTo(W + 60, H + 10); c.lineTo(-20, H + 10); c.closePath(); };
+      const top = []; for (let x = -60; x <= W + 120; x += 60) top.push([x, y + (r() - 0.5) * 7]);
+      const shape = () => { c.beginPath(); trace(c, top, false); c.lineTo(W + 120, BOT + 60); c.lineTo(-60, BOT + 60); c.closePath(); };
       shape(); c.fillStyle = g; c.fill(); c.save(); shape(); c.clip();
-      for (let i = 0; i < 120; i++) { const Y = y + r() * (H - y); wc(c, r, r() * W, Y, 40 + r() * 80, 5 + r() * 10, Y < GROUND + 18 ? (r() < 0.5 ? '#f0d29a' : '#b98850') : (r() < 0.5 ? '#a8774a' : '#3f2718'), 0.13, 3); }
+      for (let i = 0; i < 120; i++) { const Y = y + r() * (BOT - y); wc(c, r, r() * W, Y, 40 + r() * 80, 5 + r() * 10, Y < GROUND + 18 ? (r() < 0.5 ? '#f0d29a' : '#b98850') : (r() < 0.5 ? '#a8774a' : '#3f2718'), 0.13, 3); }
       // lip of the path, then buried treasure below it
       line(c, r, top.map((p, i) => [p[0], GROUND + 24 + (i % 3) * 5]), { lw: 5, ink: 'rgba(52,30,18,.65)' });
-      for (let i = 0; i < W / 26; i++) oval(c, r, r() * W, GROUND + 40 + r() * 54, 4 + r() * 11, 3 + r() * 7, { fill: r() < 0.5 ? '#a98a68' : '#75543a', lw: 2.4, ink: 'rgba(40,24,14,.7)' });
+      for (let i = 0; i < W / 26; i++) oval(c, r, r() * W, GROUND + 40 + r() * 128, 4 + r() * 11, 3 + r() * 7, { fill: r() < 0.5 ? '#a98a68' : '#75543a', lw: 2.4, ink: 'rgba(40,24,14,.7)' });
       const bone = (x, Y, a, k) => { c.save(); c.translate(x, Y); c.rotate(a); c.scale(k, k); T3.bone(c, r, '#eadbb8'); c.restore(); };
-      bone(W * 0.31, GROUND + 60, 0.35, 0.7); bone(W * 0.55, GROUND + 64, -0.25, 0.8); bone(W * 0.7, GROUND + 56, 0.6, 0.55); bone(W * 0.2, GROUND + 66, -0.4, 0.56);
+      bone(W * 0.31, GROUND + 60, 0.35, 0.7); bone(W * 0.55, GROUND + 64, -0.25, 0.8); bone(W * 0.7, GROUND + 56, 0.6, 0.55); bone(W * 0.2, GROUND + 66, -0.4, 0.56); bone(W * 0.44, GROUND + 128, 0.2, 0.75); bone(W * 0.62, GROUND + 136, -0.5, 0.6);
       oval(c, r, W * 0.435, GROUND + 60, 16, 16, { fill: '#cbd447', lw: 4 }); line(c, r, [[W * 0.435 - 12, GROUND + 53], [W * 0.435, GROUND + 61], [W * 0.435 - 8, GROUND + 73]], { lw: 3, ink: '#f7f7da' });
       c.restore();
       // grass fringe
-      for (let i = 0; i < W / 5; i++) { const x = r() * W; hair(c, x, y + 7, -Math.PI / 2 + (r() - 0.5) * 0.9, 13 + r() * 19, 7, (r() - 0.5) * 12, ['#8ea653', '#6f8c45', '#b3c06b', '#56743a'][(r() * 4) | 0]); }
+      for (let i = 0; i < W / 5; i++) { const x = r() * (W + 80) - 40; hair(c, x, y + 7, -Math.PI / 2 + (r() - 0.5) * 0.9, 13 + r() * 19, 7, (r() - 0.5) * 12, ['#8ea653', '#6f8c45', '#b3c06b', '#56743a'][(r() * 4) | 0]); }
       for (let i = 0; i < W / 22; i++) { const x = r() * W, Y = GROUND + 30; for (let k = 0; k < 4; k++) hair(c, x + k * 4, Y + 5, -Math.PI / 2 + (k - 1.5) * 0.35, 15 + r() * 11, 6, 3, k % 2 ? '#7f984a' : '#5d7a3c'); }
       for (let i = 0; i < 9; i++) { const x = 60 + r() * (W - 120), Y = GROUND - 34 + r() * 46; c.globalAlpha = 0.32; c.fillStyle = '#6b4525'; c.beginPath(); c.ellipse(x, Y, 9, 5, 0, 0, 7); c.fill(); for (let k = -1; k <= 1; k++) { c.beginPath(); c.ellipse(x + k * 8, Y - 8, 3.4, 2.6, 0, 0, 7); c.fill(); } c.globalAlpha = 1; }
-    });
-    L.front = layer(W, H, s, (c) => {
+    }, TOP);
+    L.front = layer(W, tall, s, (c) => {
       // soft dark foliage in the near corners, as if out of focus
       const r = rng(44); const soft = (x, y, rx, ry) => { for (let k = 5; k >= 0; k--) { c.globalAlpha = 0.24; c.fillStyle = '#22301f'; c.beginPath(); puffs(c, ring(r, x, y, rx + k * 5, ry + k * 5, 9, 0.14), 38, 0.8); c.fill(); } c.globalAlpha = 1; };
-      soft(-26, H + 26, 130, 62); soft(W + 20, H + 30, 120, 56);
-      for (let i = 0; i < 9; i++) { c.globalAlpha = 0.7; hair(c, 20 + i * 15, H - 6, -Math.PI / 2 + 0.1 + (i - 3) * 0.13, 70 + r() * 40, 13, 14, '#26371f'); hair(c, W - 14 - i * 14, H - 4, -Math.PI / 2 - 0.1 - (i - 3) * 0.13, 60 + r() * 40, 13, -14, '#26371f'); } c.globalAlpha = 1;
-      for (let i = 0; i < 7; i++) { c.globalAlpha = 0.75; hair(c, -10 + i * 24, -12, Math.PI / 2 + 0.5 - i * 0.16, 66 + r() * 22, 30, 12, '#2a3a22'); hair(c, W + 10 - i * 22, -12, Math.PI / 2 - 0.5 + i * 0.16, 62 + r() * 22, 28, -12, '#2a3a22'); } c.globalAlpha = 1;
-    });
+      soft(-26, BOT + 26, 130, 62); soft(W + 20, BOT + 30, 120, 56);
+      for (let i = 0; i < 9; i++) { c.globalAlpha = 0.7; hair(c, 20 + i * 15, BOT - 6, -Math.PI / 2 + 0.1 + (i - 3) * 0.13, 70 + r() * 40, 13, 14, '#26371f'); hair(c, W - 14 - i * 14, BOT - 4, -Math.PI / 2 - 0.1 - (i - 3) * 0.13, 60 + r() * 40, 13, -14, '#26371f'); } c.globalAlpha = 1;
+      for (let i = 0; i < 7; i++) { c.globalAlpha = 0.75; hair(c, -10 + i * 24, TOP - 12, Math.PI / 2 + 0.5 - i * 0.16, 66 + r() * 22, 30, 12, '#2a3a22'); hair(c, W + 10 - i * 22, TOP - 12, Math.PI / 2 - 0.5 + i * 0.16, 62 + r() * 22, 28, -12, '#2a3a22'); } c.globalAlpha = 1;
+    }, TOP);
     // old film: vignette and grain tiles
     L.vig = layer(W, H, Math.min(s, 0.5), (c) => { const g = c.createRadialGradient(W / 2, H * 0.48, H * 0.42, W / 2, H * 0.5, Math.max(W * 0.62, H)); g.addColorStop(0, 'rgba(60,30,10,0)'); g.addColorStop(0.7, 'rgba(50,24,8,.2)'); g.addColorStop(1, 'rgba(24,10,4,.68)'); c.fillStyle = g; c.fillRect(0, 0, W, H); });
     L.grain = [0, 1, 2, 3].map((n) => { const k = document.createElement('canvas'); k.width = k.height = 256; const c = k.getContext('2d'), d = c.createImageData(256, 256), r = rng(500 + n); for (let i = 0; i < d.data.length; i += 4) { const v = r(); d.data[i] = d.data[i + 1] = d.data[i + 2] = v < 0.5 ? 20 : 255; d.data[i + 3] = Math.abs(v - 0.5) * 34; } c.putImageData(d, 0, 0); return k; });

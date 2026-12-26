@@ -1,25 +1,29 @@
 /* world.js: the rules of the game. No drawing and no DOM in here, so it can also be run by test/bots.js. */
 (function (root) {
   const H = 720, GROUND = 630, BIG = 1.08; // GROUND: Triple T's feet, well in front of Sebastian. BIG: props share his scale
+  const ZOOM = 0.84, TOP = GROUND - 575 / ZOOM, BOT = TOP + H / ZOOM; // how far the camera sits back during a round, and the slice of the park it sees. His feet are 575 down a 720 screen, clear of the buttons
   const TALL = 148, CHEST = 80;
   const lerp = (a, b, t) => a + (b - a) * t, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
   // Everything you might want to tweak lives here. Pairs are [at the start, at full difficulty].
   const TUNE = {
-    ramp: 180,                    // seconds until full difficulty
+    ramp: 240,                    // seconds until full difficulty
+    speed: [0.87, 0.96],          // how fast everything and everybody moves. 1 is full speed. The clock, Cookie's and Peanut's visits and feeling sick are not affected
     hearts: 3,
-    run: 600, jump: 1020, jump2: 900, gravity: 2600,
-    invulnerable: 1.7,
+    // The park starts out nearly empty. This is when each thing first turns up, in seconds (furniture arrives when it is rearranged after a bark).
+    arrive: { hurdle: 20, hydrant: 20, tennis: 34, mess: 50, frisbee: 64, extra: 80, sprinkler: 95 },
+    run: 720, jump: 1020, jump2: 900, gravity: 2600,
+    invulnerable: 2,
     sickFor: 10, sickSpeed: 0.58,
     cookieEvery: 15, cookieFirst: 15,
     peanutEvery: 30, peanutFirst: 22.5,
-    ballSpeed: [300, 500], ballSize: 44, ballGravity: 1500, ballBounce: [820, 900], ballBounces: [6, 9], batted: 50, // Cookie's breath
+    ballSpeed: [275, 470], ballSize: 44, ballGravity: 1500, ballBounce: [820, 900], ballBounces: [5, 8], batted: 50, // Cookie's breath
     barkSpeed: [1050, 1500], barkHalf: 185, barkShadow: 230,
     // Sebastian's bite. He stops following Triple T at "lockOn" (a share of the windup). What is left of the windup, plus the lunge, is the time to get out of the way.
-    pace: [140, 310], biteGap: [2.2, 0.9], glance: [0.42, 0.28], windup: [1.3, 0.95], lockOn: 0.35, smug: [2.1, 1.1],
-    lunge: 0.32, stuck: 0.45, rise: 0.38, biteHalf: [90, 102], doubleBite: [0, 0.3],
+    pace: [140, 310], biteGap: [3.1, 1.2], glance: [0.42, 0.28], windup: [1.35, 1], lockOn: 0.35, smug: [2.1, 1.1],
+    lunge: 0.32, stuck: 0.45, rise: 0.38, biteHalf: [84, 100], doubleBite: [0, 0.25],
     // Things to jump and dodge. They trip him up for a moment but do not cost a heart: only the dogs do that.
-    toyFirst: 5, toyEvery: [4.6, 2.2], frisbeeFrom: 16, sprinklerFrom: 30, toyWarn: 0.75, tennisSpeed: [340, 560], frisbeeSpeed: [430, 700], sprayFor: 1.3, sprayHigh: 300, swat: 25,
+    toyEvery: [6.2, 3], toyWarn: 0.8, tennisSpeed: [370, 580], frisbeeSpeed: [450, 710], sprayFor: 1.3, sprayHigh: 300, swat: 25,
     trip: 0.6, tripSafe: 1.4, messBack: 12,
     dizzy: 3, helmet: [9, 15],
     swing: 0.3, swingWait: 0.16,
@@ -29,13 +33,13 @@
   };
   const PROPS = { hydrant: [66, 98, 58, 58], tunnel: [226, 114, 200, 220], doghouse: [176, 172, 118, 170], bench: [214, 80, 214, 0], tire: [180, 208, 180, 0], tower: [170, 200, 176, 160], hurdle: [106, 66, 106, 0], mess: [66, 40, 0, 0] }; // width, height, ledge width (0 = you can't stand on it), cover width (0 = you can be hit through it)
   const SOLID = { hydrant: 30, hurdle: 50 }; // half widths of the things he has to jump over instead of running past
-  // Tall things go near the edges. Low things to jump stay in the middle, where the buttons never cover them.
+  // Tall things go near the edges. Low things to jump stay in the middle, where the buttons never cover them. A third value of 1 means "only once the park gets busy".
   const LAYOUTS = [
     [['tire', 0.15], ['hurdle', 0.345], ['doghouse', 0.52], ['mess', 0.685], ['tower', 0.86]],
     [['tunnel', 0.15], ['mess', 0.33], ['tower', 0.5], ['hurdle', 0.67], ['bench', 0.86]],
     [['bench', 0.15], ['hydrant', 0.35], ['tunnel', 0.53], ['mess', 0.705], ['doghouse', 0.87]],
-    [['tower', 0.14], ['hurdle', 0.33], ['mess', 0.445], ['tire', 0.6], ['hydrant', 0.74], ['doghouse', 0.89]],
-    [['doghouse', 0.15], ['mess', 0.3], ['hydrant', 0.4], ['bench', 0.56], ['hurdle', 0.735], ['tower', 0.89]],
+    [['tower', 0.14], ['hurdle', 0.33], ['mess', 0.445], ['tire', 0.6], ['hydrant', 0.74, 1], ['doghouse', 0.89]],
+    [['doghouse', 0.15], ['mess', 0.3], ['hydrant', 0.4], ['bench', 0.56], ['hurdle', 0.735, 1], ['tower', 0.89]],
     [['tunnel', 0.15], ['hurdle', 0.345], ['tire', 0.52], ['mess', 0.685], ['doghouse', 0.86]],
   ];
 
@@ -52,28 +56,29 @@
       this.t = 0; this.bonus = 0; this.meter = 0; this.freeze = 0; this.over = false; this.killer = null; this.bonks = { sebastian: 0, cookie: 0, peanut: 0 };
       this.p = { x: lerp(this.L, this.R, 0.36), y: GROUND, vx: 0, vy: 0, dir: 1, on: true, jumps: 0, hearts: TUNE.hearts, inv: 0, sick: 0, swing: 0, wait: 0, hit: null, knocked: 0, spin: 0, trip: 0, safe: 0 };
       this.s = { x: lerp(this.L, this.R, 0.7), dir: -1, face: 1, st: 'pace', k: 0, gap: 2.6, tx: 0, drop: 0, helmet: 0, looks: [], look: 0, bites: 0 };
-      this.cookie = null; this.peanut = null; this.balls = []; this.barks = []; this.toys = []; this.nextToy = TUNE.toyFirst; this.lastToy = '';
+      this.cookie = null; this.peanut = null; this.balls = []; this.barks = []; this.toys = []; this.nextToy = TUNE.arrive.tennis; this.lastToy = ''; this.met = new Set();
       this.nextCookie = TUNE.cookieFirst; this.nextPeanut = TUNE.peanutFirst; this.shuffleAt = 1e9;
       this.layout = 0; this.props = this.make(0, true);
     }
-    make(n, still) { return LAYOUTS[n].map(([k, f], i) => ({ k, x: lerp(this.L, this.R, f), w: PROPS[k][0] * BIG, h: Math.round(PROPS[k][1] * BIG), ledge: PROPS[k][2] * BIG, cover: PROPS[k][3] * BIG, solid: (SOLID[k] || 0) * BIG, flat: 0, up: still ? 0 : 760 + i * 120, v: 0, wob: 0 })); }
+    make(n, still) { const A = TUNE.arrive; return LAYOUTS[n].filter(([k, , late]) => this.t >= (late ? A.extra : A[k] || 0)).map(([k, f], i) => ({ k, x: lerp(this.L, this.R, f), w: PROPS[k][0] * BIG, h: Math.round(PROPS[k][1] * BIG), ledge: PROPS[k][2] * BIG, cover: PROPS[k][3] * BIG, solid: (SOLID[k] || 0) * BIG, flat: 0, up: still ? 0 : 760 + i * 120, v: 0, wob: 0 })); }
     get d() { return clamp(this.t / TUNE.ramp, 0, 1); }
     get score() { return Math.floor(this.t * TUNE.perSecond) + this.bonus; }
     T(k) { return lerp(TUNE[k][0], TUNE[k][1], this.d); }
+    debut(k, x) { if (!(k in TUNE.arrive) || this.met.has(k)) return; this.met.add(k); this.emit('new', { k, x }); } // first time this round
     emit(type, o) { this.events.push(Object.assign({ type }, o)); }
     headY() { return lerp(258, 442, this.s.drop); } // centre of Sebastian's head
     drain() { const e = this.events; this.events = []; return e; }
 
     step(dt, inp) {
       if (this.freeze > 0) { this.freeze -= dt; return; }
-      if (!this.over) this.t += dt;
+      if (!this.over) this.t += dt; this.p.sick = Math.max(0, this.p.sick - dt); dt *= this.T('speed');
       this.player(dt, inp || {}); this.boss(dt); this.guests(dt); this.shots(dt); this.traffic(dt); this.park(dt);
     }
 
     /* ---------------- Triple T */
     player(dt, inp) {
       const p = this.p, sick = p.sick > 0;
-      p.inv = Math.max(0, p.inv - dt); p.sick = Math.max(0, p.sick - dt); p.wait = Math.max(0, p.wait - dt); p.spin = Math.max(0, p.spin - dt); p.trip = Math.max(0, p.trip - dt); p.safe = Math.max(0, p.safe - dt);
+      p.inv = Math.max(0, p.inv - dt); p.wait = Math.max(0, p.wait - dt); p.spin = Math.max(0, p.spin - dt); p.trip = Math.max(0, p.trip - dt); p.safe = Math.max(0, p.safe - dt);
       if (this.over) { p.vy += TUNE.gravity * dt; p.y = Math.min(GROUND, p.y + p.vy * dt); p.x = clamp(p.x + p.vx * dt, this.L, this.R); p.vx *= 0.94; return; }
       if (p.knocked) { // sailing across the park after a bark
         p.vy += TUNE.gravity * (p.knocked === 1 ? 0.28 : 0.9) * dt; p.x += p.vx * dt; p.y += p.vy * dt; if (p.y > GROUND) { p.y = GROUND; if (p.knocked === 1) p.vy = -120; }
@@ -83,7 +88,7 @@
       }
       if (p.trip > 0) inp = {}; // head over heels
       const dir = (inp.right ? 1 : 0) - (inp.left ? 1 : 0);
-      const top = TUNE.run * (sick ? TUNE.sickSpeed : 1), want = dir * top, acc = (p.trip > 0 ? 700 : p.on ? 7600 : 5600) * dt;
+      const top = TUNE.run * (sick ? TUNE.sickSpeed : 1), want = dir * top, acc = (p.trip > 0 ? 700 : p.on ? 9000 : 6600) * dt;
       p.vx += clamp(want - p.vx, -acc, acc); if (dir) p.dir = dir;
       if (inp.jump && p.jumps < 2) {
         p.vy = -(p.jumps === 0 ? TUNE.jump : TUNE.jump2) * (sick ? 0.94 : 1); p.on = false;
@@ -244,8 +249,8 @@
       });
     }
     throwIn() {
-      const p = this.p, kinds = ['tennis']; if (this.t > TUNE.frisbeeFrom) kinds.push('frisbee'); if (this.t > TUNE.sprinklerFrom) kinds.push('sprinkler');
-      let k; do { k = kinds[(this.rand() * kinds.length) | 0]; } while (kinds.length > 1 && k === this.lastToy && this.rand() < 0.7); this.lastToy = k;
+      const p = this.p, kinds = ['tennis', 'frisbee', 'sprinkler'].filter((q) => this.t >= TUNE.arrive[q]);
+      let k = kinds.find((q) => !this.met.has(q)); if (!k) do { k = kinds[(this.rand() * kinds.length) | 0]; } while (kinds.length > 1 && k === this.lastToy && this.rand() < 0.7); this.lastToy = k;
       const side = this.rand() < 0.5 ? -1 : 1, x = side < 0 ? -70 : this.W + 70;
       if (k === 'tennis') this.toys.push({ k, side, x, y: GROUND - 30, vx: -side * this.T('tennisSpeed'), vy: 0, r: 30, a: 0, t: 0, wait: TUNE.toyWarn });
       else if (k === 'frisbee') this.toys.push({ k, side, x, y: 398, y0: 398, vx: -side * this.T('frisbeeSpeed'), vy: 0, r: 46, a: 0, t: 0, wait: TUNE.toyWarn });
@@ -253,18 +258,18 @@
         const free = (X) => X > this.L + 50 && X < this.R - 50 && this.props.every((q) => Math.abs(q.x - X) > q.w / 2 + 36); let X = null; for (let i = 0; i < 40 && X == null; i++) { const c = p.x + (i % 2 ? -1 : 1) * i * 14; if (free(c)) X = c; } if (X == null) return;
         this.toys.push({ k, side: 0, x: X, y: GROUND, h: 0, t: 0, wait: TUNE.toyWarn * 1.35 });
       }
-      this.emit('toy', { k, x: clamp(this.toys[this.toys.length - 1].x, 0, this.W), y: GROUND });
+      this.debut(k); this.emit('toy', { k, x: clamp(this.toys[this.toys.length - 1].x, 0, this.W), y: GROUND });
     }
 
     /* ---------------- the furniture gets rearranged after every bark */
     park(dt) {
-      if (this.t > this.shuffleAt && !this.over) { this.shuffleAt = 1e9; let n; do { n = (this.rand() * LAYOUTS.length) | 0; } while (n === this.layout); this.emit('shuffle', { props: this.props.map((q) => ({ x: q.x, h: q.h })) }); this.layout = n; this.props = this.make(n); }
+      if (this.t > this.shuffleAt && !this.over) { this.shuffleAt = 1e9; let n; do { n = (this.rand() * LAYOUTS.length) | 0; } while (n === this.layout); this.emit('shuffle', { props: this.props.map((q) => ({ x: q.x, h: q.h })) }); this.layout = n; this.props = this.make(n); const fresh = this.props.filter((q) => q.k in TUNE.arrive && !this.met.has(q.k)), star = fresh.find((q) => q.k === 'mess') || fresh[0]; if (star) { this.debut(star.k, star.x); fresh.forEach((q) => this.met.add(q.k)); } }
       for (const q of this.props) if (q.k === 'mess') { // step in it and he goes for a slide
         q.flat = Math.max(0, q.flat - dt); const p = this.p; if (!q.flat && q.up <= 0 && p.on && p.y > GROUND - 8 && Math.abs(p.x - q.x) < 34 && this.trip('mess', (Math.sign(p.vx) || p.dir) * 560, 0)) q.flat = TUNE.messBack;
       }
       for (const q of this.props) { q.wob = Math.max(0, q.wob - dt * 2.4); if (q.up > 0) { q.v += 3000 * dt; q.up -= q.v * dt; if (q.up <= 0) { q.up = 0; q.wob = 1.2; this.emit('prop', { x: q.x, w: q.w }); } } }
     }
   }
-  const api = { World, TUNE, GROUND, H, BIG };
+  const api = { World, TUNE, GROUND, H, BIG, ZOOM, TOP, BOT };
   if (typeof module !== 'undefined') module.exports = api; else { root.T3 = root.T3 || {}; Object.assign(root.T3, api); }
 })(typeof window !== 'undefined' ? window : globalThis);

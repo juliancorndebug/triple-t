@@ -28,6 +28,7 @@
   <div class="turn-text">
     <h1 id="turnTitle">Turn your phone sideways</h1>
     <p id="turnSub">This game is played in landscape, with a thumb on each side.</p>
+    <div id="ringer"><svg viewBox="0 0 60 60" aria-hidden="true"><path d="M30 8 C19 8 16 17 16 26 C16 36 13 40 9 44 L51 44 C47 40 44 36 44 26 C44 17 41 8 30 8Z"/><path d="M24 48 A6.5 6.5 0 0 0 36 48"/><path d="M8 12 Q3 19 4 27 M52 12 Q57 19 56 27"/></svg><span><b id="ringerTitle">Turn your ringer on!</b> <span id="ringerSub">There's music in this game.</span></span></div>
     <button id="turnGo" class="btn green glow" type="button" disabled>Setting up the park…</button>
   </div>
 </section>
@@ -59,11 +60,11 @@
     <h2>The rules</h2>
     <div class="cards">
       <article><canvas data-art="run"></canvas><div><h3>Run and jump</h3><p>Run with the arrows on the right. JUMP is on the left. Tap it again in the air to go even higher.</p></div></article>
-      <article><canvas data-art="bat"></canvas><div><h3>Swing the bat</h3><p>Bonk any dog to stop them. You score points and fill your heart meter. At 100% you get a heart back.</p></div></article>
-      <article><canvas data-art="live"></canvas><div><h3>Stay alive</h3><p>You have 3 hearts, and only the dogs can take them. Balls, frisbees and puddles of who knows what just trip you up.</p></div></article>
-      <article><canvas data-art="seb"></canvas><div><h3>Sebastian bites</h3><p>He looks both ways, then picks a spot. When the ring turns red, run! A bowl on his head stops your bat.</p></div></article>
-      <article><canvas data-art="cookie"></canvas><div><h3>Cookie's breath</h3><p>She sneaks in from the left. Dodge the ball or bat it back. A hit makes you sick and slow for a while.</p></div></article>
-      <article><canvas data-art="peanut"></canvas><div><h3>Peanut's bark</h3><p>She pops in from the right. Hide on the left side of something tall, or go flying.</p></div></article>
+      <article><canvas data-art="bat"></canvas><div><h3>Swing the bat</h3><p>Bonk a dog for points and to fill your heart meter. A full meter wins back a heart.</p></div></article>
+      <article><canvas data-art="live"></canvas><div><h3>Stay alive</h3><p>You have 3 hearts, and only the dogs can take them. The longer you last, the more things turn up to trip you.</p></div></article>
+      <article><canvas data-art="seb"></canvas><div><h3>Sebastian bites</h3><p>He looks both ways, then picks a spot. Red ring? Run!</p><p class="bonk"><b>BONK +200</b> He's too dizzy to bite. Then he wears a bowl. It blocks your bat, and he can still bite.</p></div></article>
+      <article><canvas data-art="cookie"></canvas><div><h3>Cookie's breath</h3><p>She sneaks in from the left. Dodge the ball or bat it, or you'll be sick and slow.</p><p class="bonk"><b>BONK +150</b> She goes away. Be quick and she can't blow at all.</p></div></article>
+      <article><canvas data-art="peanut"></canvas><div><h3>Peanut's bark</h3><p>She pops in from the right. Hide on the left side of something tall, or go flying.</p><p class="bonk"><b>BONK +250</b> She goes away. Be quick and she can't bark at all.</p></div></article>
     </div>
     <button id="rulesOk" class="btn green" type="button">Got it</button>
   </section>
