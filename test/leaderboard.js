@@ -9,7 +9,7 @@ const req = (method, p, body, headers, q) => fetch(`${HOST}${p}.json?ns=${ns}${q
   await fetch(`${HOST}/.settings/rules.json?ns=${ns}`, { method: 'PUT', headers: own, body: rules }).then((r) => assert(r.ok, 'rules not accepted'));
   const yes = async (l, r) => { r = await r; assert(r.ok, 'should be allowed: ' + l + ' ' + r.status); return r.json(); }, no = async (l, r) => { r = await r; assert(!r.ok, 'should be refused: ' + l); };
   const row = (o) => Object.assign({ n: 'JULIAN', s: 1200, t: 60, at }, o), post = (o) => req('POST', '/scores', row(o));
-  const { name: id } = await yes('a normal score', post()); await yes('a great run', post({ s: 9000, t: 300 }));
+  const { name: id } = await yes('a normal score', post()); await yes('a score with its own key, as the game sends it', req('PUT', '/scores/-mjk3x2abc123', row({ n: 'TWICE' }))); await no('the same score again', req('PUT', '/scores/-mjk3x2abc123', row({ n: 'TWICE' }))); await yes('a great run', post({ s: 9000, t: 300 }));
   for (const n of ['CASSIE', 'JANUS', 'GRAPE', 'MIKE', 'BOB', 'FUKUDA', 'DICKENS', 'HANCOCK', 'TITUS', 'RACCOON', 'TORPEDO', 'ESSEX', 'NIGEL', 'SPICY', 'A']) { assert(!A.test(n) && !B.test(n), n + ' should be fine'); await yes(n, post({ n })); }
   for (const n of ['FUCK', 'FUUUCCKK', 'OHSHIT', 'NIGGA', 'DICK', 'ASS', 'ASSSS', 'KKK', 'NAZIS', 'BOOBS']) { assert(A.test(n) || B.test(n), n + ' should be blocked'); await no(n, post({ n })); }
   await no('small letters', post({ n: 'julian' })); await no('code in the name', post({ n: '<B>HI' })); await no('no name', post({ n: '' })); await no('ten letters', post({ n: 'ABCDEFGHIJ' })); await no('a number as name', post({ n: 5 }));

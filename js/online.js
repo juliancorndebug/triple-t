@@ -9,26 +9,27 @@
 
   const saved = () => { try { const v = JSON.parse(localStorage.getItem(KEY)); return Array.isArray(v) ? v : []; } catch (e) { return []; } };
   const keep = (list) => { try { localStorage.setItem(KEY, JSON.stringify(list.slice(-5))); } catch (e) {} };
-  async function call(query, body) {
+  const newKey = () => '-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 12); // made here, not by the database: sending the same score twice then can't put it on the list twice
+  async function call(what, body) {
     const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 8000);
-    try { const r = await fetch(URL0 + '/scores.json' + query, { method: body ? 'POST' : 'GET', body: body && JSON.stringify(body), signal: stop.signal, cache: 'no-store' }); if (!r.ok) throw Object.assign(new Error('refused'), { refused: r.status === 400 || r.status === 401 || r.status === 403 }); return await r.json(); } finally { clearTimeout(timer); }
+    try { const r = await fetch(URL0 + '/scores' + what, { method: body ? 'PUT' : 'GET', body: body && JSON.stringify(body), signal: stop.signal, cache: 'no-store' }); if (!r.ok) throw Object.assign(new Error('refused'), { refused: r.status === 400 || r.status === 401 || r.status === 403 }); return await r.json(); } finally { clearTimeout(timer); }
   }
   const good = (r) => r && typeof r.n === 'string' && /^[A-Z]{1,9}$/.test(r.n) && Number.isFinite(r.s) && Number.isFinite(r.t);
-  const order = (list) => list.sort((a, b) => b.s - a.s || a.at - b.at).slice(0, SIZE);
+  const order = (list) => list.sort((a, b) => b.s - a.s || a.at - b.at).filter((r, i, all) => all.findIndex((q) => q.n === r.n && q.s === r.s && q.t === r.t) === i).slice(0, SIZE);
 
   const api = {
     on: !!URL0, get top() { return top; },
     rude: (n) => RUDE.test(n) || RUDE_ALONE.test(n),
     async load() { // resolves to the list, or null when it can't be reached
       if (!URL0) return null;
-      try { const d = (await call(`?orderBy="s"&limitToLast=${SIZE}`)) || {}; top = order(Object.keys(d).filter((k) => good(d[k])).map((k) => ({ key: k, n: d[k].n, s: d[k].s, t: d[k].t, at: d[k].at || 0 }))); } catch (e) { return null; }
+      try { const d = (await call(`.json?orderBy="s"&limitToLast=${SIZE * 2}`)) || {}; top = order(Object.keys(d).filter((k) => good(d[k])).map((k) => ({ key: k, n: d[k].n, s: d[k].s, t: d[k].t, at: d[k].at || 0 }))); } catch (e) { return null; }
       const late = saved(); if (late.length) { keep([]); for (const r of late) if (api.beats(r.s)) await api.send(r); } // scores from when there was no internet
       return top;
     },
     beats: (s) => api.on && s > 0 && !!top && (top.length < SIZE || s > top[SIZE - 1].s),
     async send(r) { // 'ok', 'later' (no internet, kept for next time) or 'refused'
-      const row = { n: r.n, s: Math.round(r.s), t: Math.round(r.t) };
-      try { const a = await call('', Object.assign({ at: { '.sv': 'timestamp' } }, row)); row.key = a.name; row.at = Date.now(); top = order([...(top || []), row]); return { is: 'ok', key: row.key }; } catch (e) { if (e.refused) return { is: 'refused' }; keep([...saved(), row]); return { is: 'later' }; }
+      const row = { n: r.n, s: Math.round(r.s), t: Math.round(r.t) }, key = r.key || newKey();
+      try { await call(`/${key}.json`, Object.assign({ at: { '.sv': 'timestamp' } }, row)); row.key = key; row.at = Date.now(); top = order([...(top || []), row]); return { is: 'ok', key }; } catch (e) { if (e.refused) return { is: 'refused' }; keep([...saved(), Object.assign({ key }, row)]); return { is: 'later' }; }
     },
   };
   T3.Online = api;
