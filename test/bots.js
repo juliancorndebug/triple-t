@@ -1,8 +1,8 @@
-/* Plays the game with simple bots, without a browser: node test/bots.js
+/* Plays the game with simple bots, without a browser: node test/bots.js for the park, node test/bots.js pack for the pack fights
    Checks the rules hold and shows how long different kinds of player last. */
 const { World, TUNE, GROUND, ZOOM } = require('../js/world.js');
 const assert = require('assert'), { TITLES, titleFor } = require('../js/titles.js');
-TITLES.forEach((q, i) => { assert(q.name.length < 17 && q.line, q.name); if (i) assert([500, 1000].includes(q.from - TITLES[i - 1].from), 'uneven step at ' + q.name); assert.equal(titleFor(q.from), q); if (i) assert.equal(titleFor(q.from - 1), TITLES[i - 1]); });
+TITLES.forEach((q, i) => { assert(q.name.length < 17 && q.line, q.name); if (i && q.from <= 10000) assert([500, 1000].includes(q.from - TITLES[i - 1].from), 'uneven step at ' + q.name); assert.equal(titleFor(q.from), q); if (i) assert.equal(titleFor(q.from - 1), TITLES[i - 1]); });
 function rng(a) { return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 const DT = 1 / 120;
 
@@ -11,15 +11,19 @@ const bots = {
   masher: (w, r, m) => { if (w.t > (m.n || 0)) { m.n = w.t + 0.3; m.i = { left: r() < 0.5 }; m.i.right = !m.i.left; } return Object.assign({ jump: r() < 0.02, swing: r() < 0.03 }, m.i); },
   // reacts late, only looks at the biggest danger
   player: (react, fight) => (w, r, m) => {
-    const p = w.p, s = w.s, i = {}; m.log = m.log || []; m.log.push({ st: s.st, tx: s.tx, x: s.x, locked: s.locked, cookie: w.cookie && w.cookie.st, peanut: w.peanut && w.peanut.st, g: w.balls[0] && { x: w.balls[0].x, y: w.balls[0].y, vx: w.balls[0].vx, vy: w.balls[0].vy }, b: !!w.barks[0], toys: w.toys.map((q) => ({ k: q.k, x: q.x, vx: q.vx, wait: q.wait, gone: q.gone })) });
+    const p = w.p, s = w.s, i = {}; m.log = m.log || []; m.log.push({ st: s.st, tx: s.tx, x: s.x, locked: s.locked, cookie: w.cookie && w.cookie.st, peanut: w.peanut && w.peanut.st, g: w.balls[0] && { x: w.balls[0].x, y: w.balls[0].y, vx: w.balls[0].vx, vy: w.balls[0].vy }, b: !!w.barks[0], toys: w.toys.map((q) => ({ k: q.k, x: q.x, vx: q.vx, wait: q.wait, gone: q.gone })), mv: w.pack && w.pack.mv, waves: w.waves.map((v) => ({ x: v.x, vx: v.vx, wait: v.wait })), pile: w.pack && w.pack.pile && w.pack.ph && w.pack.ph < 3 && w.pack.pile });
     const o = m.log[Math.max(0, m.log.length - 1 - Math.round(react / DT))]; if (m.log.length > 200) m.log.shift();
     const go = (x) => { if (Math.abs(x - p.x) > 14) i[x < p.x ? 'left' : 'right'] = true; };
-    if (o.st === 'windup' || o.st === 'lunge') { const away = p.x < o.tx ? -1 : 1, room = away < 0 ? p.x - w.L : w.R - p.x; const d = room < 150 ? -away : away; if (Math.abs(p.x - o.tx) < 170) { i[d < 0 ? 'left' : 'right'] = true; } }
-    else if (o.peanut === 'inhale' || o.peanut === 'in' || o.b) { const c = w.props.filter((q) => q.cover && q.h > 105).sort((a, b) => Math.abs(a.x - p.x) - Math.abs(b.x - p.x))[0]; if (c) go(c.x - c.cover / 2 - 40); }
+    const tired = fight && w.pack && ['cookie', 'peanut'].map((d) => w[d]).filter((g) => g && g.st === 'tired' && w.pack.hp[g === w.cookie ? 'cookie' : 'peanut'] > 0 && g.k > react).sort((a, b) => Math.abs(a.x - p.x) - Math.abs(b.x - p.x))[0];
+    if (o.pile) go(w.L + (w.R - w.L) * (o.pile.gap + 0.5) / o.pile.m); // the gap in a dogpile
+    else if (o.st === 'windup' || o.st === 'lunge') { const away = p.x < o.tx ? -1 : 1, room = away < 0 ? p.x - w.L : w.R - p.x; const d = room < 150 ? -away : away; if (Math.abs(p.x - o.tx) < 170) { i[d < 0 ? 'left' : 'right'] = true; } }
+    else if (o.b || (['inhale', 'in'].includes(o.peanut) && (!w.pack || o.mv === 'bite'))) { const c = w.props.filter((q) => q.cover && q.h > 105).sort((a, b) => Math.abs(a.x - p.x) - Math.abs(b.x - p.x))[0]; if (c) go(c.x - c.cover / 2 - 40); }
     else if (o.g && Math.abs(p.x - o.g.x) < 230 && (o.g.x - p.x) * o.g.vx < 0) { const T = Math.abs(p.x - o.g.x) / Math.abs(o.g.vx), fy = o.g.y + o.g.vy * T + 750 * T * T; if (fight && Math.abs(p.x - o.g.x) < 170) { i.swing = r() < 0.15; } if (fy > p.y - 210) { if (T < 0.32 && p.on) i.jump = true; else i[o.g.vx > 0 ? 'right' : 'left'] = true; } else i[o.g.vx > 0 ? 'left' : 'right'] = true; }
-    else if (fight && s.helmet <= 0 && ['smug', 'stuck', 'rise'].includes(o.st)) { go(s.x); if (Math.abs(s.x - p.x) < 110) { if (p.on && w.headY() < 420) i.jump = true; if (Math.abs(p.y - 104 - w.headY()) < 190) i.swing = r() < 0.2; } }
+    else if (tired) { const d = tired.x < p.x ? -1 : 1; if (Math.abs(tired.x - p.x) > 130 || p.dir !== d) i[d < 0 ? 'left' : 'right'] = true; if (Math.abs(tired.x - p.x) < 190) { if (p.on && tired.y < 350) i.jump = true; if (p.dir === d) i.swing = r() < 0.1; } }
+    else if (fight && (!w.pack || w.pack.hp.sebastian > 0) && s.helmet <= 0 && ['smug', 'stuck', 'rise'].includes(o.st)) { go(s.x); if (Math.abs(s.x - p.x) < 110) { if (p.on && w.headY() < 420) i.jump = true; if (Math.abs(p.y - 104 - w.headY()) < 190) i.swing = r() < 0.2; } }
     else if (fight && o.cookie === 'in' && p.x < w.W * 0.3) { go(w.L); if (w.cookie && w.cookie.y < p.y - 200 && p.on) i.jump = true; if (p.x < w.L + 160) i.swing = r() < 0.1; }
     else go(w.W * 0.5 + Math.sin(w.t * 0.7) * 260);
+    for (const v of o.waves) { const x = v.x + (v.wait > 0 ? 0 : v.vx * w.hurry() * react), far = (p.x - x) * Math.sign(v.vx); if (far > -40 && far < 420) i.left = i.right = false; if (far > -20 && far < 120 * w.hurry() + Math.abs(p.vx) * 0.12 && v.wait <= 0 && p.on) i.jump = true; } // the howl: stand still and hop over
     for (const q of o.toys) { // jump the tennis ball when it is nearly here, keep your feet down for the frisbee, step off the sprinkler
       if (q.gone) continue; const x = q.x + (q.wait <= 0 ? (q.vx || 0) * react : 0), rel = (q.vx || 0) - p.vx, T = (p.x - x) / (rel || 1);
       if (q.k === 'tennis' && q.wait <= 0 && T > -0.05 && T < 0.24 && p.on) i.jump = true; if (q.k === 'frisbee' && q.wait <= 0 && T > -0.1 && T < 0.75) i.stay = true; if (q.k === 'sprinkler' && Math.abs(q.x - p.x) < 85) { const e = p.x < q.x ? 'left' : 'right', n = e === 'left' ? 'right' : 'left'; if (!i[n] || Math.abs(q.x - p.x) > 40) { i[e] = true; i[n] = false; } } }
@@ -38,6 +42,7 @@ function play(bot, seed, W, check) {
 }
 const med = (a) => a.sort((x, y) => x - y)[a.length >> 1];
 const kinds = [['stands still', bots.still], ['button masher', bots.masher], ['slow (350ms)', bots.player(0.35, false)], ['decent (250ms)', bots.player(0.25, false)], ['decent + bat', bots.player(0.25, true)], ['sharp + bat (180ms)', bots.player(0.18, true)]];
+function park() {
 for (const wide of (process.env.WIDTHS || '1100,1280,1560').split(',')) { const W = wide / ZOOM; // the park is wider than the screen
   console.log('\nscreen width', wide);
   for (const [name, b] of kinds) { const g = []; for (let k = 0; k < 60; k++) g.push(play(b, k + 1, W, true)); const t = g.map((x) => x.w.t), by = {}; g.forEach((x) => (by[x.w.killer] = (by[x.w.killer] || 0) + 1)); console.log(name.padEnd(22), 'median', med(t).toFixed(0).padStart(4) + 's', ' best', Math.max(...t).toFixed(0).padStart(4) + 's', ' score', String(med(g.map((x) => x.w.score))).padStart(5), ' bonks', (g.reduce((a, x) => a + x.w.bonks.sebastian + x.w.bonks.cookie + x.w.bonks.peanut, 0) / g.length).toFixed(1), ' trips', (g.reduce((a, x) => a + x.trips, 0) / g.length).toFixed(1), JSON.stringify(by)); }
@@ -67,3 +72,15 @@ for (const d of [0, 1]) { const w = new World({ W: 1280, rand: rng(3) }); w.t = 
 // the extra obstacles turn up one at a time as the round goes on, each announced once
 { for (let seed = 1; seed <= 12; seed++) { const w = new World({ W: 1560 / ZOOM, rand: rng(seed) }), at = {}; while (w.t < 200) { w.p.inv = 1e9; w.p.hearts = 3; w.step(DT, {}); for (const e of w.drain()) if (e.type === 'new') { assert(!(e.k in at), e.k + ' announced twice'); at[e.k] = w.t; } }
   for (const k of ['tennis', 'frisbee', 'sprinkler']) assert(at[k] >= TUNE.arrive[k] && at[k] < TUNE.arrive[k] + 32, k + ' at ' + at[k]); assert(at.mess >= TUNE.arrive.mess && at.mess < 65, 'mess at ' + at.mess); const T = Object.values(at).sort((a, b) => a - b); assert(T[0] > 20, 'something turned up too soon'); if (seed === 1) console.log('new things arrive:', Object.entries(at).map(([k, t]) => k + ' ' + t.toFixed(0) + 's').join(', ')); } }
+}
+
+/* ---------------- the pack fight */
+// the same players, dropped in just before fight number n: how often they win, how long it takes and what it costs them
+function packs() { for (const n of (process.argv[3] || '1,2,3,4,7,10').split(',').map(Number)) for (const [name, b] of [kinds[4], kinds[5], ['clumsy + bat (350ms)', bots.player(0.35, true)]]) {
+  let wins = 0, hurt = 0, time = 0, by = {}; const N = 80; for (let seed = 1; seed <= N; seed++) {
+    const r = rng(seed), w = new World({ W: 1560 / ZOOM, rand: rng(seed + 50) }), m = {}; w.tryPack(n); let at = 0, won = false; while (!w.over && !won && w.t < 700) { w.step(DT, b(w, r, m)); for (const e of w.drain()) { if (e.type === 'pack-fight') at = w.t; if (e.type === 'hurt') { hurt++; by[e.by] = (by[e.by] || 0) + 1; } if (e.type === 'pack-won') won = true; } assert(Number.isFinite(w.s.x + w.p.x + w.p.vx)); assert(w.t < 690, 'fight ' + n + ' never ended: ' + (w.pack && w.pack.mv + w.pack.ph)); }
+    if (won) { wins++; time += w.t - at; }
+  }
+  console.log('fight', n, name.padEnd(20), 'wins', String(Math.round(wins / N * 100)).padStart(3) + '%', ' lasts', wins ? (time / wins).toFixed(0) + 's' : '-', ' hearts lost', (hurt / N).toFixed(1), JSON.stringify(by));
+} }
+if (process.argv[2] === 'pack') packs(); else park();

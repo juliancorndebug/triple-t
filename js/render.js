@@ -23,7 +23,7 @@
         case 'jump2': this.add({ kind: 'ring', x: e.x, y: e.y, life: 0.3, s: 46 }); break;
         case 'land': if (e.x != null) this.dust(e.x, e.y, 5, 60); break;
         case 'chomp': this.shake = Math.max(this.shake, 13); this.dust(e.x - 90, GROUND + 6, 6, 70); this.dust(e.x + 90, GROUND + 6, 6, 70); this.say('CHOMP!', clamp(e.x, 170, this.WW - 170), 300, 74, '#fff6d8', { edge: '#c8321f', life: 0.7 }); break;
-        case 'bonk': this.shake = Math.max(this.shake, 10); this.cheer = 1.1; this.add({ kind: 'burst', x: e.x, y: e.y, life: 0.28, s: 100 }); this.stars(e.x, e.y, 10, 330); this.say('BONK!', clamp(e.x, 170, this.WW - 170), e.y - 40, 92, '#ffe14d', { edge: '#d8432f' }); this.say('+' + e.points + '   heart +' + e.meter + '%', clamp(e.x, 220, this.WW - 220), e.y + 42, 40, '#fff6d8', { life: 1.4 }); break;
+        case 'bonk': this.shake = Math.max(this.shake, 10); this.cheer = 1.1; this.add({ kind: 'burst', x: e.x, y: e.y, life: 0.28, s: 100 }); this.stars(e.x, e.y, 10, 330); this.say('BONK!', clamp(e.x, 170, this.WW - 170), e.y - 40, 92, '#ffe14d', { edge: '#d8432f' }); this.say('+' + e.points + (e.meter ? '   heart +' + e.meter + '%' : ''), clamp(e.x, 220, this.WW - 220), e.y + 42, 40, '#fff6d8', { life: 1.4 }); break;
         case 'batted': this.cheer = 0.7; this.add({ kind: 'burst', x: e.x, y: e.y, life: 0.2, s: 60 }); this.say('HOME RUN!  +' + e.points, clamp(e.x, 220, this.WW - 220), e.y - 70, 46, '#ffe14d', { edge: '#4c7d1c' }); break;
         case 'clang': this.shake = Math.max(this.shake, 5); this.stars(e.x, e.y, 5, 220); this.say('CLANG!', e.x, e.y - 50, 58, '#e8f0f2', { edge: '#5c6a70', life: 0.7 }); break;
         case 'hurt': this.shake = Math.max(this.shake, 15); this.beat[Math.max(0, e.hearts)] = 1; this.stars(e.x, e.y, 6, 260); break;
@@ -48,6 +48,7 @@
         case 'prop': this.dust(e.x, GROUND, 7, e.w); this.shake = Math.max(this.shake, 5); break;
         case 'helmet': this.helmet = 1; break;
         case 'over': this.shake = 22; break;
+        default: this.packReact(e, w);
       }
     }
     topple() { // the wave rolls right to left, so the trees go down in that order
@@ -55,11 +56,11 @@
       pick(true, 2).concat(pick(false, 2)).forEach((q) => { q.st = 'wait'; q.t = 0.1 + (1 - q.x / this.WW) * 0.7; });
     }
     update(dt, w) {
-      this.t += dt; const p = w.p, s = w.s, k = (r) => 1 - Math.exp(-dt * r);
+      this.t += dt; const p = w.p, s = w.s, k = (r) => 1 - Math.exp(-dt * r); this.packUpdate(dt, w);
       this.shake *= Math.exp(-dt * 5.5); this.quake *= Math.exp(-dt * 1.9); this.crack = Math.max(0, this.crack - dt / 5); this.cheer = Math.max(0, this.cheer - dt); this.pop = Math.max(0, this.pop - dt * 1.6); this.helmet = Math.max(0, this.helmet - dt * 2.4);
       this.beat = this.beat.map((v) => Math.max(0, v - dt * 1.4)); if (!w.peanut) this.rumble = 0; if (this.rumble) this.shake = Math.max(this.shake, 3 + 7 * clamp(w.peanut.k, 0, 1));
       const sick = p.sick > 0 && !w.over; this.tox += ((sick ? Math.min(1, p.sick / 1.4) : 0) - this.tox) * k(5);
-      const ck = this.hud && w.cookie; this.haze += (((ck && ck.st !== 'out' && ck.st !== 'dizzy') || (this.hud && w.balls.length) ? (ck && ck.st === 'inhale' ? 1 : 0.7) : 0) - this.haze) * k(2.4);
+      const ck = this.hud && w.cookie && !(w.pack && !['inhale', 'blow'].includes(w.cookie.st)) && w.cookie; this.haze += (((ck && ck.st !== 'out' && ck.st !== 'dizzy') || (this.hud && w.balls.length) ? (ck && ck.st === 'inhale' ? 1 : 0.7) : 0) - this.haze) * k(2.4);
       this.cough = Math.max(0, this.cough - dt); if (sick) { this.coughT -= dt; } else if (this.coughT > 0 && this.coughT < 5) this.coughT -= dt; if (this.coughT <= 0 && this.coughT > -5 && (sick || this.haze > 0.3)) { this.cough = 0.34; this.coughT = sick ? 0.95 + Math.random() * 0.7 : -9; this.onCough && this.onCough(sick); for (let i = 0; i < 3; i++) this.add({ kind: 'puff', x: p.x + p.dir * 34, y: p.y - 92, vx: p.dir * (90 + Math.random() * 120), vy: -30 + Math.random() * 40, life: 0.45, s: 9 + Math.random() * 8, col: '#a5cc3c' }); }
       if (!sick && this.coughT <= -5) this.coughT = 9;
       if (this.hud) { const q = T3.titleFor(w.score).i; if (w.t < 1) { this.rank = 0; this.rankK = 9; } else if (q > this.rank) { this.rank = q; this.rankK = 0; this.onTitle && this.onTitle(); } this.rankK += dt; } // a new title: it takes the clock's place for a moment
@@ -96,25 +97,26 @@
       this.seb(c, w, f, hd, front, gy);
       for (const q of this.pups) { c.save(); c.translate(q.x, q.y + Math.sin(t * 6 + q.fl) * 4); c.scale(q.fl * 0.92, 0.92); q.art.draw(c, { i: f, t, mode: 'idle', k: 0 }); c.restore(); }
       c.save(); c.translate(0, -gy * 0.6); img(L.ground, -40, TOP); if (this.crack > 0) this.cracks(c); c.restore();
-      for (const [g, art, fl] of [[w.cookie, T3.Cookie, -1], [w.peanut, T3.Peanut, 1]]) if (g) { c.save(); c.translate(g.x, g.y + Math.sin(t * 7) * 4); const z = 0.8 * (1 + (g.st === 'inhale' ? ease.out(g.k) * 0.09 : g.st === 'blow' ? 0.1 : 0)); c.scale(fl * z, z); if (g.st === 'dizzy') c.rotate(Math.sin(t * 14) * 0.1 + 0.2); art.draw(c, { i: f, t, mode: g.st === 'inhale' ? 'inhale' : g.st === 'blow' ? 'blow' : g.st === 'dizzy' ? 'dizzy' : 'idle', k: Math.min(1, g.k / 0.8) }); c.restore(); if (g.st === 'dizzy') this.orbit(c, g.x, g.y - 120, 74, f); if (g === w.peanut && g.st === 'inhale') this.suck(c, g, t); }
+      for (const d of ['cookie', 'peanut']) if (w[d] && !w[d].land) this.guest(c, w, d, f);
       for (const q of w.props) { c.save(); c.translate(q.x, GROUND + 6 - q.up - gy * 0.9); if (q.up <= 0) { c.fillStyle = 'rgba(40,24,14,.26)'; c.beginPath(); c.ellipse(0, 4, q.w * 0.56, 10, 0, 0, 7); c.fill(); } const b = Math.sin(q.wob * 13) * q.wob * 0.06; c.scale(1 + b, 1 - b); c.rotate(Math.sin(q.wob * 20) * q.wob * 0.025); if (q.flat) c.scale(1.35, 0.28); T3.Scene.drawProp(c, q.k, f); c.restore(); }
       if (s.st === 'windup' || s.st === 'lunge') { // the shadow of the head, growing on the ground
         const k = s.st === 'lunge' ? 1 : clamp(s.k / w.T('windup'), 0, 1), x = s.locked ? s.tx : s.x; c.globalAlpha = 0.16 + k * 0.32; c.fillStyle = '#2a1208'; c.beginPath(); c.ellipse(x, GROUND + 6, 70 + k * 62, 15 + k * 9, 0, 0, 7); c.fill(); c.globalAlpha = 1;
         if (s.locked) { // he has picked his spot: this ring is exactly where it hurts
           const R = w.T('biteHalf') + 16, on = Math.sin(t * 26) > -0.2; c.lineWidth = 15; c.strokeStyle = INK; c.beginPath(); c.ellipse(x, GROUND + 6, R, 27, 0, 0, 7); c.stroke(); c.lineWidth = 8; c.strokeStyle = on ? '#ff4a36' : '#ffd27a'; c.stroke(); c.globalAlpha = 0.3; c.fillStyle = '#ff4a36'; c.fill(); c.globalAlpha = 1; } }
+      this.packGround(c, w, f, t);
       if (!front) this.hero(c, w, f); else if (s.x) { this.hero(c, w, f); this.head(c, w, f, hd); }
       for (const b of w.balls) { const y = GROUND + 6; c.globalAlpha = 0.24; c.fillStyle = '#2f4a10'; c.beginPath(); c.ellipse(b.x, y, b.r * clamp(1.2 - (y - b.y) / 700, 0.4, 1.1), 8, 0, 0, 7); c.fill(); c.globalAlpha = 1; c.save(); c.translate(b.x, b.y); Fx.ball(c, f, b, t); c.restore(); }
-      this.toys(c, w, f, t);
+      this.toys(c, w, f, t); this.packFront(c, w, f, t);
       for (const b of w.barks) Fx.bark(c, f, b, t);
       if (s.st === 'dizzy') this.orbit(c, s.x, w.headY() - 176, 120, f);
       this.particles(c, f);
-      if (this.shade > 0) { c.globalCompositeOperation = 'multiply'; c.fillStyle = `rgba(84,58,70,${this.shade * 0.7})`; c.fillRect(-60, TOP - 60, W + 120, BOT - TOP + 120); c.globalCompositeOperation = 'source-over'; }
+      const dark = Math.max(this.shade * 0.7, this.dusk || 0); if (dark > 0) { c.globalCompositeOperation = 'multiply'; c.fillStyle = `rgba(84,58,70,${dark})`; c.fillRect(-60, TOP - 60, W + 120, BOT - TOP + 120); c.globalCompositeOperation = 'source-over'; }
       c.save(); c.translate(this.par * -1.6, 0); img(L.front, 0, TOP); c.restore();
       c.restore();
       c.setTransform(S, 0, 0, S, 0, 0);
       this.toxic(c, w, t, f);
       img(L.vig, 0, 0, sw, H); this.film(c, t);
-      if (this.hud) this.gauges(c, w, t, f); if (this.banner && this.hud) this.sign(c, t);
+      if (this.hud) { this.gauges(c, w, t, f); this.packHud(c, w, t, f); } if (this.banner && this.hud) this.sign(c, t);
       if (this.title > 0) this.titleCard(c, t);
       if (this.iris < 1) this.irisOut(c);
       if (this.nap) this.lens(c); if (this.nap) for (let i = 0; i < 3; i++) { const u = (this.nap * 0.35 + i / 3) % 1; c.save(); c.globalAlpha = Math.sin(u * Math.PI); c.translate(s.x + 90 + u * 110 + Math.sin(u * 9) * 14, w.headY() - 90 - u * 130); c.rotate(0.2); Fx.lettering(c, 'Z', 40 + u * 56, '#fff6d8'); c.restore(); }
@@ -146,13 +148,14 @@
         case 'title': { // on the title screen he just keeps licking his lips
           const u = k % 2.6; o.smile = true; o.mad = 0.25; o.ly = 0.9; o.lx = clamp((w.p.x - s.x) / 160, -1, 1) * dir; if (u < 0.85) o.lick = u / 0.85; else if (u > 1.15 && u < 2) o.lick = 1 - (u - 1.15) / 0.85; break; }
         case 'dizzy': o.dizzy = true; o.pant = true; o.open = 0.22; o.mad = 0; o.tilt = Math.sin(t * 5) * 0.16; o.flop = Math.sin(t * 5) * 0.2; break;
+        default: this.packLook(w, o);
       }
       return o;
     }
     seb(c, w, f, hd, headless, gy) {
-      const s = w.s, face = Math.abs(s.face) < 0.2 ? 0.2 * (s.face < 0 ? -1 : 1) : s.face, bx = s.x + 70 * face, bob = s.st === 'smug' || s.st === 'dizzy' || s.st === 'title' ? Math.sin(this.t * (s.st === 'smug' ? 17 : 5)) * 3 : 0;
-      c.save(); c.translate(bx, SEB_Y - gy * 0.4 + this.rise); c.scale(face, 1);
-      const walk = s.x * 0.026 * (s.face > 0 ? -1 : 1), sq = s.st === 'windup' ? -0.25 : s.st === 'stuck' ? 0.55 : 0.04 * Math.sin(this.t * 4);
+      const s = w.s, face = Math.abs(s.face) < 0.2 ? 0.2 * (s.face < 0 ? -1 : 1) : s.face, bx = s.x + 70 * face, bob = ['smug', 'dizzy', 'title', 'flop'].includes(s.st) ? Math.sin(this.t * (s.st === 'smug' ? 17 : 5)) * 3 : 0;
+      c.save(); c.translate(bx, SEB_Y - gy * 0.4 + this.rise + (s.air || 0)); c.scale(face, 1);
+      const walk = s.x * 0.026 * (s.face > 0 ? -1 : 1), sq = s.st === 'windup' ? -0.25 : s.st === 'stuck' ? 0.55 : s.st === 'flop' ? 0.7 : s.st === 'leap' ? -0.4 : 0.04 * Math.sin(this.t * 4);
       T3.Sebastian.draw(c, Object.assign({}, hd, { walk, moving: s.moving, squash: sq, headless, hx: hd.shakeX || 0, hy: w.headY() - 258 + bob }));
       if (!headless && (s.helmet > 0)) { c.translate(T3.Sebastian.HEAD.x + (hd.shakeX || 0), T3.Sebastian.HEAD.y + w.headY() - 258 + bob - 96 - this.helmet * 160); c.rotate(-0.05 + Math.sin(this.t * 9) * 0.02 + this.helmet * 0.6); Fx.bowl(c, rng(800 + f % 3), face < 0 ? -1 : 1); }
       c.restore();
@@ -237,9 +240,10 @@
       for (let i = 0; i < 3; i++) { const full = i < p.hearts, b = this.beat[i]; c.save(); c.translate(x0 + 34 + i * 72, y0 + 34); const z = 1.06 + (full ? Math.sin(t * (p.hearts === 1 ? 11 : 5) + i) * 0.045 : 0) + b * 0.5; c.rotate(Math.sin(b * 20) * b * 0.4); Fx.heart(c, r, z, full, p.hearts === 1); c.restore(); }
       // bone-shaped heart meter
       const mx = x0 + 4, my = y0 + 92, mw = 206; const shape = () => { c.beginPath(); c.arc(mx + 7, my - 7, 11, 1.9, 5.4); c.lineTo(mx + mw - 14, my - 10); c.arc(mx + mw - 7, my - 7, 11, 4, 7.6); c.arc(mx + mw - 7, my + 8, 11, 5.2, 8.6); c.lineTo(mx + 14, my + 11); c.arc(mx + 7, my + 8, 11, 0.8, 4.4); c.closePath(); };
-      shape(); c.lineWidth = 9; c.lineJoin = 'round'; c.strokeStyle = INK; c.stroke(); c.fillStyle = '#fbf1d8'; c.fill(); c.save(); shape(); c.clip(); c.fillStyle = this.pop > 0 && (t * 16 | 0) % 2 ? '#fff' : '#e8534a'; c.fillRect(mx - 6, my - 22, (mw + 12) * (this.pop > 0 ? 1 : w.meter / 100), 44); c.restore();
-      c.font = '26px Ranchers, serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineWidth = 6; c.strokeStyle = INK; c.strokeText(w.meter + '%', mx + mw / 2, my + 2); c.fillStyle = '#fffaf0'; c.fillText(w.meter + '%', mx + mw / 2, my + 2);
+      shape(); c.lineWidth = 9; c.lineJoin = 'round'; c.strokeStyle = INK; c.stroke(); c.fillStyle = '#fbf1d8'; c.fill(); c.save(); shape(); c.clip(); c.fillStyle = this.pop > 0 && (t * 16 | 0) % 2 ? '#fff' : '#e8534a'; c.fillRect(mx - 6, my - 22, (mw + 12) * (this.pop > 0 ? 1 : w.heal() ? w.meter / 100 : 0), 44); c.restore();
+      c.font = '26px Ranchers, serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineWidth = 6; c.strokeStyle = INK; const label = w.heal() ? w.meter + '%' : 'BEAT THE PACK'; c.strokeText(label, mx + mw / 2, my + 2); c.fillStyle = '#fffaf0'; c.fillText(label, mx + mw / 2, my + 2);
       if (p.sick > 0) { c.save(); c.translate(x0 + 268, y0 + 36); c.rotate(Math.sin(t * 6) * 0.12); c.scale(0.86, 0.86); Fx.poop(c, f); c.restore(); c.lineWidth = 7; c.strokeStyle = '#25380f'; c.beginPath(); c.arc(x0 + 268, y0 + 34, 43, 0, 7); c.stroke(); c.lineWidth = 5; c.strokeStyle = '#c9ea4e'; c.beginPath(); c.arc(x0 + 268, y0 + 34, 43, -1.57, -1.57 + 6.283 * p.sick / TUNE.sickFor); c.stroke(); }
+      if (w.practice) { c.save(); c.translate(this.W / 2, y0 + 108); Fx.lettering(c, 'PRACTICE', 28, '#a9def5'); c.restore(); }
       // score and clock, top middle
       c.save(); c.translate(this.W / 2, y0 + 26); Fx.lettering(c, w.score.toLocaleString('en-US'), 62, '#fff3cf'); c.translate(0, 46); const m = Math.floor(w.t / 60), sec = Math.floor(w.t % 60); if (this.rankK < 2.4) { const q = T3.TITLES[this.rank], z = ease.back(Math.min(1, this.rankK / 0.25)); c.translate(0, 6); c.scale(z, z); Fx.lettering(c, q.name.toUpperCase() + '!', 42, q.col); } else Fx.lettering(c, m + ':' + String(sec).padStart(2, '0'), 32, '#ffce54'); c.restore();
     }

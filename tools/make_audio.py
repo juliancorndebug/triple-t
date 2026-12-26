@@ -274,6 +274,9 @@ def effects():
         sr, x = wavfile.read(os.path.join(CLIPS, f)); e = np.convolve(np.abs(x.astype(float)), np.ones(900) / 900, 'same'); a = max(0, int(np.argmax(e > e.max() * .45)) / sr - .03); F[f'cough{k + 1}'] = pitch(clip(f, a, d), 1.32) * .9
     F['snore'] = pitch(clip('4-191297-A-28.wav', 0, 2.4), .9) * .7
     F['woof1'] = bark('deep', 'D4') * .8; F['woof2'] = bark('high', 'D6') * .6; F['woof3'] = bark('mid', 'A4') * .7
+    F['howl'] = wet(mixed(1.9, (howl([(0, 'D4'), (.22, 'A4'), (.7, 'A4'), (1, 'E4')], 1.8, 5, .05, 2), 0, .8, 0), (howl([(0, 'A4'), (.25, 'D5'), (.7, 'D5'), (1, 'A4')], 1.6, 5.6, .05, 2), .12, .55, -.5), (howl([(0, 'D5'), (.2, 'F#5'), (.65, 'F#5'), (1, 'D5')], 1.4, 6, .05, 2), .22, .45, .5)), ROOM, .25) * .85  # the whole pack
+    F['birds'] = mixed(1.2, *[(norm(sweep(.085, f0, f1, .7)) * env(int(.085 * SR), .008, .05), at, g, p) for at, f0, f1, g, p in [(0, 2300, 3300, .5, -.5), (.1, 2600, 3500, .5, -.4), (.34, 2900, 2200, .42, .5), (.45, 2500, 3400, .5, .4), (.72, 2300, 3300, .5, 0), (.82, 2700, 3600, .5, .1), (.92, 3000, 2300, .42, .2)]]) * .6  # little birds round a dizzy head
+    F['whump'] = wet(mixed(1.5, (thud(.9, 52), 0, 1.1, 0), (thud(.5, 78), .05, .8, -.4), (thud(.5, 84), .09, .8, .4), (noise(.8, 80, 900) * np.exp(-T(.8) * 5), 0, .6, 0), (gm(120, ['timp'], lambda s: (s.n('timp', 0, .8, 'D2', 127, 0), s.n('dr', 0, .5, 49, 90, 0)), .6), 0, .8, 0)), ROOM, .3)  # three dogs land at once
     F['yahoo'] = wavfile.read(os.path.join(OUT, 'tools', 'yahoo.wav'))[1] / 32768  # Triple T's cheer when he bonks a dog
     F['tock'] = mixed(.12, (norm(sweep(.09, 760, 420, .6)) * env(int(.09 * SR), .001, .07), 0, .8, 0), (noise(.03, 900, 5000), 0, .25, 0))  # tennis ball on dirt
     F['whirr'] = norm(filt(noise(.7, 500, 2600), 'low', 2600) * (.55 + .45 * np.sin(2 * np.pi * 21 * T(.7))) * np.hanning(int(.7 * SR)) ** .7) * .5  # spinning frisbee

@@ -58,9 +58,10 @@
       this.s = { x: lerp(this.L, this.R, 0.7), dir: -1, face: 1, st: 'pace', k: 0, gap: 2.6, tx: 0, drop: 0, helmet: 0, looks: [], look: 0, bites: 0 };
       this.cookie = null; this.peanut = null; this.balls = []; this.barks = []; this.toys = []; this.nextToy = TUNE.arrive.tennis; this.lastToy = ''; this.met = new Set();
       this.nextCookie = TUNE.cookieFirst; this.nextPeanut = TUNE.peanutFirst; this.shuffleAt = 1e9;
-      this.layout = 0; this.props = this.make(0, true);
+      this.layout = 0; this.props = this.make(0, true); this.packReset();
     }
-    make(n, still) { const A = TUNE.arrive; return LAYOUTS[n].filter(([k, , late]) => this.t >= (late ? A.extra : A[k] || 0)).map(([k, f], i) => ({ k, x: lerp(this.L, this.R, f), w: PROPS[k][0] * BIG, h: Math.round(PROPS[k][1] * BIG), ledge: PROPS[k][2] * BIG, cover: PROPS[k][3] * BIG, solid: (SOLID[k] || 0) * BIG, flat: 0, up: still ? 0 : 760 + i * 120, v: 0, wob: 0 })); }
+    make(n, still) { return this.furnish(LAYOUTS[n], still); }
+    furnish(list, still) { const A = TUNE.arrive; return list.filter(([k, , late]) => this.t >= (late ? A.extra : A[k] || 0)).map(([k, f], i) => ({ k, x: lerp(this.L, this.R, f), w: PROPS[k][0] * BIG, h: Math.round(PROPS[k][1] * BIG), ledge: PROPS[k][2] * BIG, cover: PROPS[k][3] * BIG, solid: (SOLID[k] || 0) * BIG, flat: 0, up: still ? 0 : 760 + i * 120, v: 0, wob: 0 })); }
     get d() { return clamp(this.t / TUNE.ramp, 0, 1); }
     get score() { return Math.floor(this.t * TUNE.perSecond) + this.bonus; }
     T(k) { return lerp(TUNE[k][0], TUNE[k][1], this.d); }
@@ -72,7 +73,8 @@
     step(dt, inp) {
       if (this.freeze > 0) { this.freeze -= dt; return; }
       if (!this.over) this.t += dt; this.p.sick = Math.max(0, this.p.sick - dt); dt *= this.T('speed');
-      this.player(dt, inp || {}); this.boss(dt); this.guests(dt); this.shots(dt); this.traffic(dt); this.park(dt);
+      this.packCheck(); const won = this.pack && this.pack.st === 'won', d2 = dt * this.hurry(); // d2: the dogs' own clock, which runs faster in the later pack fights
+      this.player(dt, won ? {} : inp || {}); this.packStep(d2); this.boss(d2); this.guests(d2); this.shots(d2); this.traffic(dt); this.park(dt);
     }
 
     /* ---------------- Triple T */
@@ -111,20 +113,20 @@
     }
     bat() {
       const p = this.p, s = this.s, bx = p.x + p.dir * 48, by = p.y - 104, R = 106, near = (x, y, r) => Math.hypot(bx - x, by - y) < R + r;
-      if (!p.hit.has('s') && s.st !== 'dizzy' && near(s.x, this.headY(), 112)) {
+      if (!p.hit.has('s') && this.open('sebastian') && near(s.x, this.headY(), 112)) {
         p.hit.add('s');
         if (s.helmet > 0) { this.emit('clang', { x: (bx + s.x) / 2, y: (by + this.headY()) / 2 }); p.vx = -p.dir * 260; this.freeze = 0.06; }
         else { s.st = 'dizzy'; s.k = 0; this.bonk('sebastian', s.x, this.headY() - 30); }
       }
-      for (const who of ['cookie', 'peanut']) { const g = this[who]; if (g && g.st !== 'dizzy' && g.st !== 'out' && g.show > 0.35 && !p.hit.has(who) && near(g.x, g.y, 92)) { p.hit.add(who); g.st = 'dizzy'; g.k = 0; this.bonk(who, g.x, g.y); } }
+      for (const who of ['cookie', 'peanut']) { const g = this[who]; if (this.open(who) && g.show > 0.35 && !p.hit.has(who) && near(g.x, g.y, 92)) { p.hit.add(who); g.st = 'dizzy'; g.k = 0; this.bonk(who, g.x, g.y); } }
       for (const b of this.balls) if (!p.hit.has(b) && Math.hypot(bx - b.x, by - b.y) < R + b.r) { // home run
         p.hit.add(b); b.batted = 1; b.safe = 0.5; b.vx = p.dir * 900; b.vy = -620; b.left = 3; this.bonus += TUNE.batted; this.freeze = 0.06; this.emit('batted', { x: b.x, y: b.y, points: TUNE.batted });
       }
       for (const o of this.toys) if (o.k !== 'sprinkler' && !o.gone && o.wait <= 0 && !p.hit.has(o) && Math.hypot(bx - o.x, by - o.y) < R + 46) { p.hit.add(o); o.gone = true; o.vx = p.dir * 980; o.vy = -860; this.bonus += TUNE.swat; this.emit('swat', { x: o.x, y: o.y, points: TUNE.swat }); }
     }
     bonk(who, x, y) {
-      this.bonks[who]++; this.bonus += TUNE.points[who]; this.meter += TUNE.meter[who]; this.freeze = 0.09;
-      this.emit('bonk', { who, x, y, points: TUNE.points[who], meter: TUNE.meter[who] });
+      const m = Math.round(TUNE.meter[who] * this.heal()); this.bonks[who]++; this.bonus += TUNE.points[who]; this.meter += m; this.freeze = 0.09;
+      this.emit('bonk', { who, x, y, points: TUNE.points[who], meter: m }); this.packHit(who);
       if (this.meter >= 100) { this.meter -= 100; if (this.p.hearts < TUNE.hearts) { this.p.hearts++; this.emit('heart', { x: this.p.x, y: this.p.y - 160 }); } else { this.bonus += TUNE.points.spareHeart; this.emit('spare', { x: this.p.x, y: this.p.y - 160, points: TUNE.points.spareHeart }); } }
     }
     hurt(by) {
@@ -138,11 +140,12 @@
       const to = (st) => { s.st = st; s.k = 0; if (st !== 'lunge') s.locked = false; }; const walk = (v) => { s.x = clamp(s.x + v * dt, lo, hi); };
       s.face += clamp((s.dir < 0 ? 1 : -1) - s.face, -dt * 11, dt * 11); s.moving = false;
       const home = () => { s.drop += (0 - s.drop) * Math.min(1, dt * 12); };
-      if (this.over) { if (s.st !== 'smug') to('smug'); home(); return; }
+      if (this.over) { s.air = 0; if (s.st !== 'smug') to('smug'); home(); return; }
+      const pack = this.pack; if (pack && this.packBoss(dt, s)) return;
       switch (s.st) {
         case 'pace': // left to right, right to left
           home(); s.moving = true; walk(s.dir * this.T('pace')); if (s.x <= lo + 1) s.dir = 1; else if (s.x >= hi - 1) s.dir = -1;
-          s.gap -= dt; if (s.gap <= 0) { to('stalk'); } break;
+          if (!pack && !this.calling) s.gap -= dt; if (s.gap <= 0 && !pack) { to('stalk'); } break;
         case 'stalk': { // sidle up to somewhere near him
           const dx = p.x - s.x; s.moving = true; home(); s.dir = dx < 0 ? -1 : 1; walk(Math.sign(dx) * this.T('pace') * 1.45);
           if (Math.abs(dx) < 170 || s.k > 1.5) { const n = 2 + ((this.rand() * 2.99) | 0); s.looks = []; let a = this.rand() < 0.5 ? -1 : 1; for (let i = 0; i < n; i++) { s.looks.push(a); a = -a; } s.li = -1; to('psych'); }
@@ -159,15 +162,16 @@
             to('stuck'); s.drop = 1; s.bites++; this.emit('chomp', { x: s.x }); if (Math.abs(p.x - s.x) < this.T('biteHalf') + 16 && p.y > 330 && p.inv <= 0 && !p.knocked && p.trip <= 0 /* never while he is already head over heels */) { p.vy = -520; p.vx = (p.x < s.x ? -1 : 1) * 420; p.on = false; this.freeze = 0.1; this.hurt('sebastian'); }
           } break;
         case 'stuck': s.drop = 1; if (s.k > TUNE.stuck) to('rise'); break;
-        case 'rise': s.drop = lerp(1, 0.08, clamp(s.k / TUNE.rise, 0, 1)); if (s.k > TUNE.rise) { if (this.rand() < this.T('doubleBite') && s.combo !== true) { s.combo = true; to('windup'); s.tx = p.x; this.emit('growl', { x: s.x }); } else { s.combo = false; to('smug'); this.emit('smug', { x: s.x }); } } break;
+        case 'rise': s.drop = lerp(1, 0.08, clamp(s.k / TUNE.rise, 0, 1)); if (s.k > TUNE.rise) { if (pack ? pack.bites-- > 0 : this.rand() < this.T('doubleBite') && s.combo !== true) { s.combo = true; to('windup'); s.tx = p.x; this.emit('growl', { x: s.x }); } else { s.combo = false; to('smug'); this.emit('smug', { x: s.x }); } } break;
         case 'smug': // smile, lick his lips, pant
-          s.drop += (0.12 - s.drop) * Math.min(1, dt * 8); if (s.k > this.T('smug')) { to('pace'); s.gap = this.T('biteGap') * (0.7 + this.rand() * 0.6); } break;
-        case 'dizzy': s.drop += (0.2 - s.drop) * Math.min(1, dt * 6); s.combo = false; if (s.k > TUNE.dizzy) { to('pace'); s.gap = 1.1; s.helmet = this.T('helmet'); this.emit('helmet', { x: s.x }); } break;
+          s.drop += (0.12 - s.drop) * Math.min(1, dt * 8); if (!(pack && pack.mv) && s.k > this.T('smug')) { to('pace'); s.gap = this.T('biteGap') * (0.7 + this.rand() * 0.6); } break;
+        case 'dizzy': s.drop += (0.2 - s.drop) * Math.min(1, dt * 6); s.combo = false; if (s.k > TUNE.dizzy) { if (pack && pack.hp.sebastian <= 0) { to('flop'); break; } to('pace'); s.gap = 1.1; s.helmet = pack ? pack.helmet : this.T('helmet') * (this.packs >= TUNE.pack.helmetAfter ? TUNE.pack.helmetLonger : 1); this.emit('helmet', { x: s.x }); } break;
       }
     }
 
     /* ---------------- Cookie (left) and Peanut (right) */
     guests(dt) {
+      if (this.pack) return this.packGuests(dt);
       if (!this.over && this.t >= this.nextCookie) { this.nextCookie += TUNE.cookieEvery; this.cookie = { st: 'in', k: 0, show: 0, y: lerp(180, 430, this.rand()), side: -1, x: 0 }; this.emit('cookie', { y: this.cookie.y }); }
       if (!this.over && this.t >= this.nextPeanut) { this.nextPeanut += TUNE.peanutEvery; this.peanut = { st: 'in', k: 0, show: 0, y: lerp(205, 262, this.rand()), side: 1, x: 0 }; this.emit('peanut', { y: this.peanut.y }); }
       const run = (g, who, tm) => {
@@ -192,7 +196,9 @@
         b.k += dt; b.r = Math.min(TUNE.ballSize, b.r + dt * 90); b.vy += TUNE.ballGravity * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.a += (b.vx / b.r) * dt * 0.6; b.sq *= Math.exp(-dt * 9); b.safe = Math.max(0, b.safe - dt);
         const hop = this.T('ballBounce'), touch = (nx) => { b.left--; b.sq = 1; b.side = nx; this.emit('bounce', { x: b.x, y: b.y }); };
         if (b.y > GROUND - b.r && b.vy > 0) { b.y = GROUND - b.r; b.vy = -hop * (0.86 + this.rand() * 0.2); touch(0); }
-        for (const q of this.props) if (q.cover && q.up <= 0) { // bounces off the props too
+        const pal = b.fetch === 1 && !b.batted && b.vx > 0 && this.peanut; if (pal && this.awake(pal) && b.x > pal.x - 175) { b.fetch = 2; b.vx *= -1.12; b.vy = -640; b.k = 0; pal.st = 'blow'; pal.k = 0; this.emit('yap', { x: pal.x, y: pal.y }); } // Peanut barks it back
+        if (b.fetch === 2 && b.x < this.L + 30) b.left = 0; if (b.fetch === 1 && b.x > this.R) b.fetch = 2;
+        if (!b.fetch) for (const q of this.props) if (q.cover && q.up <= 0) { // bounces off the props too
           const l = q.x - q.cover / 2, rr = q.x + q.cover / 2, t = GROUND - q.h, cx = clamp(b.x, l, rr), cy = clamp(b.y, t, GROUND), dx = b.x - cx, dy = b.y - cy, D = Math.hypot(dx, dy); if (D >= b.r) continue;
           if (Math.abs(dy) > Math.abs(dx) || (cx > l && cx < rr)) { if (b.vy > 0) { b.y = t - b.r; b.vy = -hop * 0.8; touch(0); q.wob = 0.7; } } else if (dx * b.vx < 0) { b.x = dx < 0 ? l - b.r : rr + b.r; b.vx *= -0.94; touch(1); q.wob = 1; }
         }
@@ -200,8 +206,8 @@
         if (b.left <= 0) { this.emit('ball-pop', { x: b.x, y: b.y }); return false; }
         if (b.batted) { // on its way back to a dog
           const s = this.s, close = (x, y, r) => Math.hypot(b.x - x, b.y - y) < r + b.r;
-          if (s.st !== 'dizzy' && !this.over && close(s.x, this.headY(), 104)) { this.emit('ball-pop', { x: b.x, y: b.y }); if (s.helmet > 0) this.emit('clang', { x: b.x, y: b.y }); else { s.st = 'dizzy'; s.k = 0; this.bonk('sebastian', s.x, this.headY() - 30); } return false; }
-          for (const who of ['cookie', 'peanut']) { const g = this[who]; if (g && g.st !== 'dizzy' && g.st !== 'out' && close(g.x, g.y, 88)) { g.st = 'dizzy'; g.k = 0; this.emit('ball-pop', { x: b.x, y: b.y }); this.bonk(who, g.x, g.y); return false; } }
+          if (this.open('sebastian') && !this.over && close(s.x, this.headY(), 104)) { this.emit('ball-pop', { x: b.x, y: b.y }); if (s.helmet > 0) this.emit('clang', { x: b.x, y: b.y }); else { s.st = 'dizzy'; s.k = 0; this.bonk('sebastian', s.x, this.headY() - 30); } return false; }
+          for (const who of ['cookie', 'peanut']) { const g = this[who]; if (this.open(who) && close(g.x, g.y, 88)) { g.st = 'dizzy'; g.k = 0; this.emit('ball-pop', { x: b.x, y: b.y }); this.bonk(who, g.x, g.y); return false; } }
         }
         const cx = clamp(b.x, p.x - 20, p.x + 20), cy = clamp(b.y, p.y - TALL, p.y - 6);
         if (!this.over && !b.safe && p.inv <= 0 && !p.knocked && Math.hypot(b.x - cx, b.y - cy) < b.r * 0.82) { this.emit('poison', { x: p.x, y: p.y - 90 }); p.sick = TUNE.sickFor; this.freeze = 0.08; this.hurt('cookie'); return false; }
@@ -262,8 +268,9 @@
     }
 
     /* ---------------- the furniture gets rearranged after every bark */
+    rearrange() { this.shuffleAt = 1e9; let n; do { n = (this.rand() * LAYOUTS.length) | 0; } while (n === this.layout); this.emit('shuffle', { props: this.props.map((q) => ({ x: q.x, h: q.h })) }); this.layout = n; this.props = this.make(n); const fresh = this.props.filter((q) => q.k in TUNE.arrive && !this.met.has(q.k)), star = fresh.find((q) => q.k === 'mess') || fresh[0]; if (star) { this.debut(star.k, star.x); fresh.forEach((q) => this.met.add(q.k)); }}
     park(dt) {
-      if (this.t > this.shuffleAt && !this.over) { this.shuffleAt = 1e9; let n; do { n = (this.rand() * LAYOUTS.length) | 0; } while (n === this.layout); this.emit('shuffle', { props: this.props.map((q) => ({ x: q.x, h: q.h })) }); this.layout = n; this.props = this.make(n); const fresh = this.props.filter((q) => q.k in TUNE.arrive && !this.met.has(q.k)), star = fresh.find((q) => q.k === 'mess') || fresh[0]; if (star) { this.debut(star.k, star.x); fresh.forEach((q) => this.met.add(q.k)); } }
+      if (this.t > this.shuffleAt && !this.over) this.rearrange();
       for (const q of this.props) if (q.k === 'mess') { // step in it and he goes for a slide
         q.flat = Math.max(0, q.flat - dt); const p = this.p; if (!q.flat && q.up <= 0 && p.on && p.y > GROUND - 8 && Math.abs(p.x - q.x) < 34 && this.trip('mess', (Math.sign(p.vx) || p.dir) * 560, 0)) q.flat = TUNE.messBack;
       }
@@ -271,5 +278,5 @@
     }
   }
   const api = { World, TUNE, GROUND, H, BIG, ZOOM, TOP, BOT };
-  if (typeof module !== 'undefined') module.exports = api; else { root.T3 = root.T3 || {}; Object.assign(root.T3, api); }
+  if (typeof module !== 'undefined') { module.exports = api; require('./pack.js')(api); } else { root.T3 = root.T3 || {}; Object.assign(root.T3, api); }
 })(typeof window !== 'undefined' ? window : globalThis);
