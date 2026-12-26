@@ -18,6 +18,10 @@ Short clips from [ESC-50](https://github.com/karolpiczak/ESC-50), a sound collec
 
 If you ever sell the game, check the ESC-50 terms first, or swap these clips for your own recordings.
 
+## Triple T's voice
+
+His "Yahoo!" was made with [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M), a computer voice (Apache 2.0 licence), then raised and stretched to suit a small, happy log.
+
 ## Music
 
 Written for this game and played with the FluidR3 GM soundfont by Frank Wen (MIT licence).
