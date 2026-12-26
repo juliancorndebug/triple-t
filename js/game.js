@@ -1,0 +1,147 @@
+/* game.js: screens, controls, sound cues, high scores, and the main loop. */
+{
+  const T3 = window.T3, $ = (id) => document.getElementById(id), A = T3.Audio, { World, clamp, TUNE, GROUND } = T3;
+  const touch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
+  T3.calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const store = { get(k, d) { try { const v = localStorage.getItem('triplet.' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem('triplet.' + k, JSON.stringify(v)); } catch (e) {} } };
+  const view = new T3.View($('cv')), stage = $('stage');
+  let world, state = 'turn', W = 1280, U = 1, rot = false, built = false, raf = 0, last = 0, acc = 0, titleT = 0, overT = 0, seen = store.get('rules', false), firstRun = true, box = { l: 0, t: 0, w: 1, h: 1 };
+
+  /* ---------------------------------------------------------------- fitting the screen
+     A phone still held (or locked) upright gets the whole stage turned 90 degrees, so turning the phone always works. */
+  function fit() {
+    const vw = innerWidth, vh = innerHeight, tall = vh > vw; rot = tall && touch; const sw = rot ? vh : vw, sh = rot ? vw : vh;
+    W = Math.round(clamp(720 * sw / sh, 1100, 1800)); U = Math.min(sw / W, sh / 720); const w = W * U, h = 720 * U;
+    stage.style.width = w + 'px'; stage.style.height = h + 'px'; stage.style.transform = `translate(-50%, -50%) rotate(${rot ? 90 : 0}deg)`; stage.style.setProperty('--u', U + 'px'); stage.classList.toggle('narrow', W < 1330);
+    const cs = getComputedStyle($('safe')), p = ['Top', 'Right', 'Bottom', 'Left'].map((k) => parseFloat(cs['padding' + k]) || 0), q = rot ? [p[1], p[2], p[3], p[0]] : p, mx = (sw - w) / 2, my = (sh - h) / 2;
+    const s = [Math.max(0, q[0] - my), Math.max(0, q[1] - mx), Math.max(0, q[2] - my), Math.max(0, q[3] - mx)];['--st', '--sr', '--sb', '--sl'].forEach((k, i) => stage.style.setProperty(k, s[i] + 'px')); box = { vw, vh, w, h, sr: s[1] / U, sb: s[2] / U };
+    const S = clamp(U * Math.min(devicePixelRatio || 1, 3), 0.5, touch ? 1.3 : 1.5); view.size(W, S, { l: s[3] / U, r: s[1] / U, t: s[0] / U });
+    const o = { W, safeL: s[3] / U, safeR: s[1] / U }; if (!world) { world = new World(o); } else world.resize(o); if (state !== 'play' && state !== 'paused' && state !== 'over' && state !== 'entry') pose();
+    $('turn').classList.toggle('wide', !tall); $('turn').classList.toggle('ok', !tall); if (built) turnText(tall);
+  }
+  function turnText(tall) { $('turnTitle').textContent = tall && touch ? 'Turn your phone sideways' : touch ? 'Sideways. Perfect!' : 'Best played wide'; $('turnSub').textContent = tall && touch ? 'This game is played in landscape, with a thumb on each side.' : touch ? 'Keep it in landscape, with a thumb on each side.' : 'On a phone, turn it sideways. On a computer, use the arrow keys, Space to jump and X to swing.'; $('turnGo').disabled = false; $('turnGo').textContent = tall && touch ? 'I turned it' : "Let's go"; }
+  let fitT = 0; const refit = () => { clearTimeout(fitT); fitT = setTimeout(fit, 140); }; addEventListener('resize', refit); addEventListener('orientationchange', refit);
+  const toStage = (e) => { const x = e.clientX - box.vw / 2, y = e.clientY - box.vh / 2, a = rot ? y : x, b = rot ? -x : y; return [(a + box.w / 2) / U, (b + box.h / 2) / U]; };
+
+  /* ---------------------------------------------------------------- screens */
+  const screens = ['home', 'rules', 'scores', 'paused', 'over', 'entry'];
+  function show(name) { screens.forEach((s) => $(s).classList.toggle('show', s === name)); const play = name === 'play'; $('pads').hidden = !play; $('soundBtn').hidden = play || name === 'entry'; view.hud = ['play', 'paused'].includes(name); state = name; const f = { home: seen ? 'startBtn' : 'rulesBtn', rules: 'rulesOk', scores: 'scoresOk', paused: 'resumeBtn', over: 'againBtn' }[name]; if (f && !touch) $(f).focus({ preventScroll: true }); }
+  function pose() { // the title tableau
+    world.reset(); const w = world, L = w.L, span = w.R - w.L; w.p.x = L + span * 0.55; w.p.dir = 1; w.s.st = 'title'; w.s.k = 0; w.s.x = L + span * 0.745; w.s.face = 1; w.s.dir = -1; w.props = []; w.cookie = { st: 'in', k: 0, show: 1, side: -1, x: L + 66, y: 505 }; w.peanut = { st: 'in', k: 0, show: 1, side: 1, x: w.R - 62, y: 262 };
+  }
+  function home(fresh) { pose(); view.banner = null; view.bits = []; view.tox = view.haze = 0; view.shake = 0; titleT = fresh ? 0 : 1; $('home').classList.toggle('ready', seen); $('startBtn').hidden = !seen; $('homeTip').hidden = seen; show('home'); A.music('title'); A.muffle(false); A.level(1); view.focus = null; view.irisTo = 1; }
+  const wipe = (fn, focus) => { view.focus = focus || null; view.irisTo = 0; const go = () => { if (view.iris > 0.01) return setTimeout(go, 30); fn(); view.focus = null; view.irisTo = 1; }; go(); };
+
+  $('turnGo').onclick = () => {
+    A.unlock(); A.play('click'); if (touch) { try { const d = document.documentElement, f = d.requestFullscreen || d.webkitRequestFullscreen; if (f) Promise.resolve(f.call(d)).then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape')).catch(() => {}); } catch (e) {} }
+    $('turn').classList.remove('show'); stage.classList.add('on'); view.iris = 0; home(true); loop(performance.now());
+  };
+  const tap = (id, fn) => { $(id).onclick = () => { A.unlock(); A.play('click'); fn(); }; };
+  tap('rulesBtn', () => { show('rules'); drawRules(); });
+  tap('rulesOk', () => { const first = !seen; seen = true; store.set('rules', true); home(false); if (first) { $('startBtn').classList.add('new'); A.play('woof3', { delay: 0.15 }); A.play('woof1', { delay: 0.4 }); } });
+  tap('scoresBtn', () => { fillTable(-1); $('scoresOk').onclick = () => { A.play('click'); home(false); }; show('scores'); });
+  tap('startBtn', () => wipe(start, { x: world.p.x, y: GROUND - 90 })); tap('againBtn', () => wipe(start)); tap('overHome', () => wipe(() => home(true)));
+  tap('overScores', () => { fillTable(mine); $('scoresOk').onclick = () => { A.play('click'); show('over'); }; show('scores'); });
+  tap('pauseBtn', pause); tap('resumeBtn', resume); tap('quitBtn', () => wipe(() => home(true)));
+  const soundUi = () => { document.querySelectorAll('.sound').forEach((b) => b.classList.toggle('muted', A.muted)); $('soundBtn2').textContent = 'Sound: ' + (A.muted ? 'off' : 'on'); $('soundBtn').setAttribute('aria-label', 'Sound ' + (A.muted ? 'off' : 'on')); };
+  for (const b of ['soundBtn', 'soundBtn2']) $(b).onclick = () => { A.unlock(); A.toggle(); soundUi(); A.play('click'); }; soundUi();
+
+  function start() {
+    world.reset(); view.bits = []; view.tox = view.haze = view.crack = view.quake = 0; view.banner = null; view.L.trees.forEach((q) => { q.st = 'up'; q.a = 0; }); view.title = 0; clearInput(); show('play'); acc = 0; A.music('boss', { restart: true }); A.muffle(false); A.level(1);
+    view.warn('READY?', firstRun ? 'Watch his eyes' : 'Here he comes', 0, '#ffce54'); view.banner.life = 1.5; setTimeout(() => { if (state === 'play' && world.t < 4) { view.banner = null; view.say('GOOD LUCK, LOG!', W / 2, 250, 88, '#fff6d8', { edge: '#c8321f', life: 1.1 }); } }, 1500);
+    if (touch) for (const h of ['hintL', 'hintR']) { $(h).classList.add('show'); setTimeout(() => $(h).classList.remove('show'), 5200); } firstRun = false;
+  }
+  function pause() { if (state !== 'play') return; clearInput(); show('paused'); A.muffle(true); A.level(0.5); A.play('snore', { gain: 0.8 }); }
+  function resume() { show('play'); last = performance.now(); acc = 0; A.muffle(world.p.sick > 0); A.level(1); }
+  addEventListener('blur', pause); document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(); } else last = performance.now(); });
+
+  /* ---------------------------------------------------------------- game over and high scores */
+  const HOUSE = [['SEBASTIAN', 1500, 90], ['PEANUT', 1000, 70], ['COOKIE', 700, 50], ['MAILMAN', 400, 30], ['SQUIRREL', 200, 15]].map(([n, s, t]) => ({ n, s, t }));
+  let mine = -1, pending = null, name = '';
+  const board = () => { const b = store.get('scores', null); return Array.isArray(b) && b.length ? b : HOUSE.slice(); };
+  const clock = (t) => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0'), fmt = (n) => Math.round(n).toLocaleString('en-US');
+  function fillTable(hi) { const b = board(); $('table').replaceChildren(...Array.from({ length: 10 }, (_, i) => { const r = b[i], li = document.createElement('li'); [i + 1, r ? r.n : '-', r ? fmt(r.s) : '', r ? clock(r.t) : ''].forEach((v, k) => { const e = document.createElement(k === 3 ? 'small' : 'span'); e.textContent = v; li.append(e); }); if (i === hi) li.className = 'me'; return li; })); }
+  const QUIPS = {
+    sebastian: ['Mmm. Oaky, with a hint of splinter.', 'I only wanted a nibble. Of all of you.', 'Best stick I ever fetched.', 'You looked left. I bit right.'],
+    cookie: ['I had fish for breakfast. And lunch.', 'Was it the tuna? It was the tuna.', 'I only wanted to say hi.', 'Toothbrush? I ate it.'],
+    peanut: ['Sorry! Was that my inside voice?', 'I said WOOF. You said goodbye.', 'I saw a leaf. I had to tell everyone.', 'That one was just a warm-up.'],
+  };
+  function gameOver() {
+    const w = world, k = w.killer, b = board(), s = w.score; $('overTitle').textContent = { sebastian: 'Chomped!', cookie: 'Out cold from the smell!', peanut: 'Barked right out of the park!' }[k]; const q = QUIPS[k]; $('quip').textContent = '“' + q[(Math.random() * q.length) | 0] + '”';
+    $('rScore').textContent = fmt(s); $('rTime').textContent = clock(w.t); $('rBonks').textContent = w.bonks.sebastian + w.bonks.cookie + w.bonks.peanut; portrait(k); mine = -1; const at = b.findIndex((r) => s > r.s), rank = at < 0 ? b.length : at; A.sick(false);
+    if (rank < 10 && s > 0) { pending = { s, t: w.t, rank }; name = store.get('name', ''); if (typeof name !== 'string') name = ''; slots(); show('entry'); A.play('win'); view.stars(W / 2, 300, 16, 520); } else { show('over'); }
+  }
+  function saveName() { if (!pending || !name.trim()) return; const b = board(); b.splice(pending.rank, 0, { n: name.trim(), s: pending.s, t: Math.round(pending.t) }); store.set('scores', b.slice(0, 10)); store.set('name', name); mine = pending.rank; pending = null; fillTable(mine); $('scoresOk').onclick = () => { A.play('click'); show('over'); }; show('scores'); A.play('woof1'); A.play('woof3', { delay: 0.2 }); A.play('woof2', { delay: 0.4 }); }
+  const MAX = 9;
+  function slots() { $('slots').replaceChildren(...Array.from({ length: MAX }, (_, i) => { const e = document.createElement('span'); e.textContent = name[i] || ''; if (i === Math.min(name.length, MAX - 1)) e.className = 'cur'; return e; })); $('keys').querySelector('.ok').disabled = !name.trim(); }
+  function key(k) { if (k === 'DEL') name = name.slice(0, -1); else if (k === 'OK') return saveName(); else if (name.length < MAX) name += k; A.play('key', { rate: 0.8 + name.length * 0.07 }); slots(); }
+  [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'DEL', 'OK'].forEach((k) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = k; if (k.length > 1) b.className = k.toLowerCase(); b.onclick = () => key(k); $('keys').append(b); });
+
+  /* ---------------------------------------------------------------- controls */
+  const inp = { ptr: new Map(), keys: {}, jump: 0, swing: 0, coast: 0, lastDir: 0, lastT: 0 };
+  function clearInput() { inp.ptr.clear(); inp.keys = {}; inp.jump = inp.swing = inp.coast = 0; $('jump').classList.remove('down'); $('swing').classList.remove('down'); }
+  const hit = (x, y) => { const jx = W - 24 - 88 - box.sr, jy = 720 - 24 - 88 - box.sb, sx = W - 42 - 70 - box.sr, sy = 720 - 222 - 70 - box.sb; if (Math.hypot(x - jx, y - jy) < 112) return 'jump'; if (Math.hypot(x - sx, y - sy) < 88) return 'swing'; return x < W / 2 ? 'left' : 'right'; };
+  const steer = (d) => { inp.lastDir = d; inp.lastT = performance.now(); };
+  const pressJump = () => { inp.jump = 0.13; inp.coast = performance.now() - inp.lastT < 380 ? inp.lastDir : 0; }; // same thumb: slide or hop from "right" to JUMP and he keeps running
+  stage.addEventListener('pointerdown', (e) => { if (state !== 'play' || e.target.closest('button')) return; A.unlock(); const r = hit(...toStage(e)); inp.ptr.set(e.pointerId, r); if (r === 'jump') pressJump(); else if (r === 'swing') inp.swing = 0.13; $(r) && $(r).classList.add('down'); try { stage.setPointerCapture(e.pointerId); } catch (x) {} });
+  stage.addEventListener('pointermove', (e) => { const r = inp.ptr.get(e.pointerId); if (r !== 'left' && r !== 'right') return; const n = hit(...toStage(e)); if (n === r) return; steer(r === 'left' ? -1 : 1); if (n === 'jump') { pressJump(); $('jump').classList.add('down'); inp.ptr.set(e.pointerId, n); } else if (n !== 'swing') { inp.ptr.delete(e.pointerId); inp.ptr.set(e.pointerId, n); } });
+  const lift = (e) => { const r = inp.ptr.get(e.pointerId); if (!r) return; inp.ptr.delete(e.pointerId); if (r === 'left' || r === 'right') steer(r === 'left' ? -1 : 1); else $(r).classList.remove('down'); }; for (const k of ['pointerup', 'pointercancel']) addEventListener(k, lift);
+  stage.addEventListener('touchstart', (e) => { if (state === 'play' && !e.target.closest('button')) e.preventDefault(); }, { passive: false }); for (const k of ['gesturestart', 'contextmenu', 'dblclick']) document.addEventListener(k, (e) => e.preventDefault());
+  const KEYS = { ArrowLeft: 'left', a: 'left', ArrowRight: 'right', d: 'right', ' ': 'jump', ArrowUp: 'jump', w: 'jump', x: 'swing', z: 'swing', Shift: 'swing', j: 'swing' };
+  addEventListener('keydown', (e) => {
+    const kk = e.key.length === 1 ? e.key.toLowerCase() : e.key; if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (state === 'entry') { if (/^[a-z]$/.test(kk)) key(kk.toUpperCase()); else if (kk === 'Backspace') key('DEL'); else if (kk === 'Enter') { e.preventDefault(); key('OK'); } return; }
+    if (kk === 'Escape' || kk === 'p') { if (state === 'play') pause(); else if (state === 'paused') resume(); return; } const k = KEYS[kk]; if (state !== 'play' || !k) return; e.preventDefault(); if (!e.repeat) { if (k === 'jump') inp.jump = 0.13; else if (k === 'swing') inp.swing = 0.13; } inp.keys[k] = true; });
+  addEventListener('keyup', (e) => { const k = KEYS[e.key.length === 1 ? e.key.toLowerCase() : e.key]; if (k) inp.keys[k] = false; });
+  function read() { let dir = 0; for (const r of inp.ptr.values()) { if (r === 'left') dir = -1; else if (r === 'right') dir = 1; } if (inp.keys.left) dir = -1; if (inp.keys.right) dir = inp.keys.left ? 0 : 1; return { left: dir < 0, right: dir > 0, jump: inp.jump > 0, swing: inp.swing > 0, coast: inp.coast }; }
+
+  /* ---------------------------------------------------------------- sounds for what happens */
+  const buzz = (p) => { try { navigator.vibrate && navigator.vibrate(p); } catch (e) {} };
+  function sound(e) {
+    const pan = e.x == null ? 0 : (e.x / W) * 1.6 - 0.8, P = (n, o) => A.play(n, Object.assign({ pan }, o));
+    switch (e.type) {
+      case 'jump': P('jump', { gain: 0.5 }); break; case 'jump2': P('jump2', { gain: 0.5 }); break; case 'land': P('land', { gain: 0.5 }); break; case 'swing': P('swing', { gain: 0.9 }); break;
+      case 'bonk': P('bonk'); P(e.who === 'sebastian' ? 'whine' : 'woof2', { delay: 0.14, gain: 0.8, rate: e.who === 'sebastian' ? 0.7 : 1.1 }); buzz(30); break; case 'batted': P('bonk', { rate: 1.3, gain: 0.7 }); break; case 'clang': P('clang'); buzz(20); break;
+      case 'glance': A.play(e.dir < 0 ? 'glance' : 'glance2', { pan: e.dir * 0.6, gain: 0.95 }); break; case 'growl': P('growl', { gain: 0.95 }); break; case 'lunge': P('lunge', { gain: 0.7 }); break; case 'chomp': P('chomp'); buzz(25); break; case 'smug': P('lick', { delay: 0.42, gain: 0.7 }); P('pant', { delay: 1.05, gain: 0.55 }); break;
+      case 'hurt': if (e.by !== 'cookie') P('hurt', { gain: 0.85 }); buzz([60, 40, 60]); break; case 'poison': P('squelch'); break; case 'bounce': P('bounce', { gain: 0.5, rate: 0.9 + Math.random() * 0.25 }); break; case 'ball-pop': P('pop', { gain: 0.7 }); break;
+      case 'cookie': A.play('stink', { pan: -0.7 }); break; case 'cookie-blow': A.play('blow', { pan: -0.6 }); break; case 'peanut': A.play('alarm', { pan: 0.4 }); break; case 'peanut-inhale': A.play('rumble', { gain: 1 }); buzz([30, 60, 30, 60, 30, 60, 30]); break; case 'peanut-blow': A.play('bark', { pan: 0.2 }); A.play('tree', { delay: 0.75, pan: 0.4, gain: 0.8 }); A.play('tree', { delay: 1.25, pan: -0.4, gain: 0.7, rate: 0.85 }); buzz(400); break;
+      case 'peanut-dizzy': case 'cookie-dizzy': break; case 'wall': P('splat'); buzz(120); break; case 'heart': case 'spare': A.play('heart'); break; case 'shuffle': A.play('shuffle', { gain: 0.7 }); break; case 'prop': P('drop', { gain: 0.7 }); break; case 'helmet': P('clang', { rate: 1.25, gain: 0.5 }); break;
+      case 'over': A.music(null, { fade: 0.05 }); A.play('lose', { delay: 0.35 }); break;
+    }
+  }
+  view.onCough = (hard) => { const n = 'cough' + (1 + ((Math.random() * 3) | 0)); A.play(n, { gain: hard ? 1 : 0.7, pan: (world.p.x / W) * 1.2 - 0.6 }); if (hard) A.play('cough' + (1 + ((Math.random() * 3) | 0)), { gain: 0.8, delay: 0.24, rate: 1.06 }); };
+
+  /* ---------------------------------------------------------------- the loop */
+  const DT = 1 / 120;
+  function loop(now) {
+    raf = requestAnimationFrame(loop); let dt = Math.min(0.05, (now - last) / 1000 || 0.016); last = now;
+    if (state === 'play') {
+      if (view.iris > 0.35 || world.t > 0) { acc += dt * (world.over ? 0.55 : 1); while (acc >= DT) { acc -= DT; const q = read(), w = world; w.step(DT, q); for (const e of w.drain()) { if (e.type === 'jump' || e.type === 'jump2') { inp.jump = 0; } if (e.type === 'swing') inp.swing = 0; view.react(e, w); sound(e); } if (w.freeze <= 0) { inp.jump = Math.max(0, inp.jump - DT); inp.swing = Math.max(0, inp.swing - DT); } } }
+      A.sick(world.p.sick > 0 && !world.over); if (world.over) { overT += dt; if (overT > 3) { overT = 0; gameOver(); } } else overT = 0;
+      const lowRight = (x, y, r) => x > W - 260 - box.sr && y > 330 - r; const busy = lowRight(world.p.x, world.p.y, 0) || world.balls.some((b) => lowRight(b.x, b.y, 40)) || world.s.x > W - 330; $('jump').classList.toggle('ghost', busy); $('swing').classList.toggle('ghost', busy);
+      view.update(dt, world);
+    } else if (state !== 'paused') { if (world.s.st === 'title') world.s.k += dt; view.title = ['home'].includes(state) ? Math.min(1, view.title + dt * 2.2) : 0; view.update(dt, world); }
+    if (state === 'rules') return; view.nap = state === 'paused' ? (view.nap || 0) + dt : 0; view.draw(world);
+  }
+
+  /* ---------------------------------------------------------------- little pictures */
+  function pic(cv, w, h, fn) { const k = Math.min(3, devicePixelRatio || 1) * Math.max(0.7, U); cv.width = w * k; cv.height = h * k; const c = cv.getContext('2d'); c.setTransform(k, 0, 0, k, 0, 0); fn(c); }
+  const ttt = (c, x, y, s, o) => { c.save(); c.translate(x, y); c.scale(s * (o.flip ? -1 : 1), s); T3.TripleT.draw(c, Object.assign({ t: 1, lx: -0.3, ly: -0.2 }, o)); c.restore(); };
+  const RULES = {
+    run: (c) => ttt(c, 78, 182, 0.4, { pose: 'run', walk: 0.8, flip: true, mood: 'ok' }), bat: (c) => ttt(c, 84, 182, 0.4, { pose: 'swing', k: 0.42, mood: 'fun' }),
+    live: (c) => { const r = T3.rng(4); [[75, 48, 1.5], [44, 118, 1.15], [108, 126, 1.15]].forEach((q) => { c.save(); c.translate(q[0], q[1]); T3.Fx.heart(c, r, q[2], true); c.restore(); }); },
+    seb: (c) => { c.save(); c.translate(76, 104); c.scale(0.36, 0.36); T3.Sebastian.head(c, { t: 1, mad: 0.9, lx: -1, yaw: -0.8 }); c.translate(0, -100); T3.Fx.bowl(c, T3.rng(2), 1); c.restore(); },
+    cookie: (c) => { c.save(); c.beginPath(); c.rect(0, 0, 150, 190); c.clip(); c.translate(66, 72); c.scale(-0.46, 0.46); T3.Cookie.draw(c, { t: 0.3, mode: 'idle' }); c.restore(); c.save(); c.translate(114, 150); T3.Fx.ball(c, 0, { r: 32, vx: 200, vy: 60, a: 0.4, sq: 0 }, 0.3); c.restore(); },
+    peanut: (c) => { c.save(); c.beginPath(); c.rect(0, 0, 150, 190); c.clip(); c.translate(82, 84); c.scale(0.47, 0.47); T3.Peanut.draw(c, { t: 0.3, mode: 'blow' }); c.restore(); },
+  };
+  function drawRules() { document.querySelectorAll('#rules canvas').forEach((k) => pic(k, 150, 190, RULES[k.dataset.art])); }
+  function portrait(k) { pic($('killer'), 400, 400, (c) => { const r = T3.rng(5); c.save(); c.translate(200, 200); T3.Fx.burst(c, r, 190, 16, { sebastian: '#f29b2c', cookie: '#a5cc3c', peanut: '#f78fb3' }[k]); c.restore(); c.save(); c.beginPath(); c.arc(200, 200, 186, 0, 7); c.clip(); if (k === 'sebastian') { c.translate(196, 196); c.scale(0.9, 0.9); T3.Sebastian.head(c, { t: 0.1, smile: true, pant: true, open: 0.3, mad: 0, lx: -0.2, ly: 0.2 }); } else { c.translate(190, 178); c.scale(1.05, 1.05); T3[k === 'cookie' ? 'Cookie' : 'Peanut'].draw(c, { t: 0.3, mode: 'idle' }); } c.restore(); }); }
+  function turnArt() { const k = $('turnArt'), c = k.getContext('2d'), f = 520 / W; c.save(); c.scale(f, f); c.drawImage(view.cv, 0, -20, W, 720); c.restore(); }
+
+  /* ---------------------------------------------------------------- boot */
+  A.setup();
+  const fonts = document.fonts ? Promise.race([Promise.all(['40px Ranchers', "700 40px 'Oleo Script'", '20px Boogaloo'].map((f) => document.fonts.load(f, 'TRIPLE at 1'))), new Promise((r) => setTimeout(r, 2500))]).catch(() => {}) : Promise.resolve();
+  $('turn').classList.toggle('wide', innerWidth >= innerHeight);
+  fonts.then(() => requestAnimationFrame(() => setTimeout(() => { fit(); view.iris = 1; view.title = 0; view.update(0.016, world); view.draw(world); turnArt(); built = true; turnText(innerHeight > innerWidth); }, 30)));
+  T3.debug = { get world() { return world; }, get state() { return state; }, view, start, home, inp, gameOver, show };
+}

@@ -1,0 +1,209 @@
+/* world.js: the rules of the game. No drawing and no DOM in here, so it can also be run by test/bots.js. */
+(function (root) {
+  const H = 720, GROUND = 630, BIG = 1.08; // GROUND: Triple T's feet, well in front of Sebastian. BIG: props share his scale
+  const TALL = 148, CHEST = 80;
+  const lerp = (a, b, t) => a + (b - a) * t, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+  // Everything you might want to tweak lives here. Pairs are [at the start, at full difficulty].
+  const TUNE = {
+    ramp: 150,                    // seconds until full difficulty
+    hearts: 3,
+    run: 440, jump: 1020, jump2: 900, gravity: 2600,
+    invulnerable: 1.7,
+    sickFor: 10, sickSpeed: 0.58,
+    cookieEvery: 15, cookieFirst: 15,
+    peanutEvery: 30, peanutFirst: 22.5,
+    ballSpeed: [300, 500], ballSize: 44, ballGravity: 1500, ballBounce: [820, 900], ballBounces: [6, 9], batted: 50, // Cookie's breath
+    barkSpeed: [1050, 1500], barkHalf: 185, barkShadow: 230,
+    pace: [150, 360], biteGap: [2.1, 0.5], glance: [0.34, 0.2], windup: [0.74, 0.42], smug: [2.1, 0.8],
+    lunge: 0.15, stuck: 0.38, rise: 0.34, biteHalf: [98, 114], doubleBite: [0, 0.55],
+    dizzy: 3, helmet: [9, 15],
+    swing: 0.3, swingWait: 0.16,
+    perSecond: 10,
+    points: { sebastian: 200, cookie: 150, peanut: 250, spareHeart: 300 },
+    meter: { sebastian: 40, cookie: 35, peanut: 50 },
+  };
+  const PROPS = { hydrant: [66, 98, 58, 58], tunnel: [226, 114, 200, 220], doghouse: [176, 172, 118, 170], bench: [214, 80, 214, 0], tire: [180, 208, 180, 0], tower: [170, 200, 176, 160] }; // width, height, ledge width, cover width (0 = you can be hit through it)
+  const LAYOUTS = [
+    [['hydrant', 0.2], ['doghouse', 0.47], ['tire', 0.79]],
+    [['tunnel', 0.25], ['tower', 0.56], ['hydrant', 0.81]],
+    [['doghouse', 0.22], ['bench', 0.5], ['tower', 0.79]],
+    [['tire', 0.2], ['tunnel', 0.5], ['doghouse', 0.8]],
+    [['tower', 0.28], ['hydrant', 0.52], ['doghouse', 0.77]],
+    [['bench', 0.19], ['doghouse', 0.43], ['tunnel', 0.76]],
+  ];
+
+  class World {
+    constructor(o) {
+      this.rand = (o && o.rand) || Math.random; this.events = []; this.resize(o || {}); this.reset();
+    }
+    resize(o) {
+      const old = this.L == null ? null : { L: this.L, R: this.R };
+      this.W = o.W || 1280; this.L = (o.safeL || 0) + 34; this.R = this.W - (o.safeR || 0) - 34;
+      if (old && this.p) { const f = (x) => lerp(this.L, this.R, (x - old.L) / (old.R - old.L)); this.p.x = f(this.p.x); this.s.x = f(this.s.x); this.s.tx = f(this.s.tx); this.props.forEach((q) => (q.x = f(q.x))); }
+    }
+    reset() {
+      this.t = 0; this.bonus = 0; this.meter = 0; this.freeze = 0; this.over = false; this.killer = null; this.bonks = { sebastian: 0, cookie: 0, peanut: 0 };
+      this.p = { x: lerp(this.L, this.R, 0.36), y: GROUND, vx: 0, vy: 0, dir: 1, on: true, jumps: 0, hearts: TUNE.hearts, inv: 0, sick: 0, swing: 0, wait: 0, hit: null, knocked: 0, coast: 0, spin: 0 };
+      this.s = { x: lerp(this.L, this.R, 0.7), dir: -1, face: 1, st: 'pace', k: 0, gap: 2.6, tx: 0, drop: 0, helmet: 0, looks: [], look: 0, bites: 0 };
+      this.cookie = null; this.peanut = null; this.balls = []; this.barks = [];
+      this.nextCookie = TUNE.cookieFirst; this.nextPeanut = TUNE.peanutFirst; this.shuffleAt = 1e9;
+      this.layout = 0; this.props = this.make(0, true);
+    }
+    make(n, still) { return LAYOUTS[n].map(([k, f], i) => ({ k, x: lerp(this.L, this.R, f), w: PROPS[k][0] * BIG, h: Math.round(PROPS[k][1] * BIG), ledge: PROPS[k][2] * BIG, cover: PROPS[k][3] * BIG, up: still ? 0 : 760 + i * 120, v: 0, wob: 0 })); }
+    get d() { return clamp(this.t / TUNE.ramp, 0, 1); }
+    get score() { return Math.floor(this.t * TUNE.perSecond) + this.bonus; }
+    T(k) { return lerp(TUNE[k][0], TUNE[k][1], this.d); }
+    emit(type, o) { this.events.push(Object.assign({ type }, o)); }
+    headY() { return lerp(258, 442, this.s.drop); } // centre of Sebastian's head
+    drain() { const e = this.events; this.events = []; return e; }
+
+    step(dt, inp) {
+      if (this.freeze > 0) { this.freeze -= dt; return; }
+      if (!this.over) this.t += dt;
+      this.player(dt, inp || {}); this.boss(dt); this.guests(dt); this.shots(dt); this.park(dt);
+    }
+
+    /* ---------------- Triple T */
+    player(dt, inp) {
+      const p = this.p, sick = p.sick > 0;
+      p.inv = Math.max(0, p.inv - dt); p.sick = Math.max(0, p.sick - dt); p.wait = Math.max(0, p.wait - dt); p.spin = Math.max(0, p.spin - dt);
+      if (this.over) { p.vy += TUNE.gravity * dt; p.y = Math.min(GROUND, p.y + p.vy * dt); p.x = clamp(p.x + p.vx * dt, this.L, this.R); p.vx *= 0.94; return; }
+      if (p.knocked) { // sailing across the park after a bark
+        p.vy += TUNE.gravity * (p.knocked === 1 ? 0.28 : 0.9) * dt; p.x += p.vx * dt; p.y += p.vy * dt; if (p.y > GROUND) { p.y = GROUND; if (p.knocked === 1) p.vy = -120; }
+        if (p.knocked === 1 && p.x <= this.L) { p.x = this.L; p.knocked = 2; p.vx = 430; p.vy = -640; this.emit('wall', { x: this.L, y: p.y - CHEST }); this.hurt('peanut'); this.freeze = 0.12; }
+        else if (p.knocked === 2 && p.y >= GROUND && p.vy > 0) { p.knocked = 0; p.vy = 0; p.on = true; p.jumps = 0; p.inv = TUNE.invulnerable + 0.4; this.emit('land'); }
+        return;
+      }
+      let dir = (inp.right ? 1 : 0) - (inp.left ? 1 : 0);
+      if (dir) p.coast = 0; else if (p.coast) dir = p.coast; // jumping with the same thumb that was steering keeps you going
+      const top = TUNE.run * (sick ? TUNE.sickSpeed : 1), want = dir * top, acc = (p.on ? 5200 : 3800) * dt;
+      p.vx += clamp(want - p.vx, -acc, acc); if (dir) p.dir = dir;
+      if (inp.jump && p.jumps < 2) {
+        p.vy = -(p.jumps === 0 ? TUNE.jump : TUNE.jump2) * (sick ? 0.94 : 1); p.on = false; if (inp.coast && !inp.left && !inp.right) p.coast = inp.coast;
+        this.emit(p.jumps === 0 ? 'jump' : 'jump2', { x: p.x, y: p.y }); if (p.jumps === 1) p.spin = 0.38; p.jumps++;
+      }
+      if (inp.swing && p.swing <= 0 && p.wait <= 0) { p.swing = TUNE.swing; p.hit = new Set(); this.emit('swing', { x: p.x, y: p.y }); }
+      const was = p.y; p.vy += TUNE.gravity * dt; p.x = clamp(p.x + p.vx * dt, this.L, this.R); p.y += p.vy * dt;
+      let floor = GROUND; if (p.vy >= 0) for (const q of this.props) if (q.up <= 0 && Math.abs(p.x - q.x) < q.ledge / 2 + 12 && was <= GROUND - q.h + 1) floor = Math.min(floor, GROUND - q.h);
+      if (p.vy >= 0 && p.y >= floor) { if (!p.on) { this.emit('land', { x: p.x, y: floor }); p.coast = 0; } p.y = floor; p.vy = 0; p.on = true; p.jumps = 0; }
+      else { if (p.on && p.vy > 60) p.jumps = Math.max(p.jumps, 1); if (p.vy > 60 || p.vy < 0) p.on = false; }
+      if (p.swing > 0) { p.swing -= dt; if (p.swing <= 0) p.wait = TUNE.swingWait; const k = 1 - p.swing / TUNE.swing; if (k > 0.12 && k < 0.85) this.bat(); }
+    }
+    bat() {
+      const p = this.p, s = this.s, bx = p.x + p.dir * 48, by = p.y - 104, R = 106, near = (x, y, r) => Math.hypot(bx - x, by - y) < R + r;
+      if (!p.hit.has('s') && s.st !== 'dizzy' && near(s.x, this.headY(), 112)) {
+        p.hit.add('s');
+        if (s.helmet > 0) { this.emit('clang', { x: (bx + s.x) / 2, y: (by + this.headY()) / 2 }); p.vx = -p.dir * 260; this.freeze = 0.06; }
+        else { s.st = 'dizzy'; s.k = 0; this.bonk('sebastian', s.x, this.headY() - 30); }
+      }
+      for (const who of ['cookie', 'peanut']) { const g = this[who]; if (g && g.st !== 'dizzy' && g.st !== 'out' && g.show > 0.35 && !p.hit.has(who) && near(g.x, g.y, 92)) { p.hit.add(who); g.st = 'dizzy'; g.k = 0; this.bonk(who, g.x, g.y); } }
+      for (const b of this.balls) if (!p.hit.has(b) && Math.hypot(bx - b.x, by - b.y) < R + b.r) { // home run
+        p.hit.add(b); b.batted = 1; b.safe = 0.5; b.vx = p.dir * 900; b.vy = -620; b.left = 3; this.bonus += TUNE.batted; this.freeze = 0.06; this.emit('batted', { x: b.x, y: b.y, points: TUNE.batted });
+      }
+    }
+    bonk(who, x, y) {
+      this.bonks[who]++; this.bonus += TUNE.points[who]; this.meter += TUNE.meter[who]; this.freeze = 0.09;
+      this.emit('bonk', { who, x, y, points: TUNE.points[who], meter: TUNE.meter[who] });
+      if (this.meter >= 100) { this.meter -= 100; if (this.p.hearts < TUNE.hearts) { this.p.hearts++; this.emit('heart', { x: this.p.x, y: this.p.y - 160 }); } else { this.bonus += TUNE.points.spareHeart; this.emit('spare', { x: this.p.x, y: this.p.y - 160, points: TUNE.points.spareHeart }); } }
+    }
+    hurt(by) {
+      const p = this.p; if (this.over) return; p.hearts--; p.inv = TUNE.invulnerable; p.swing = 0; this.emit('hurt', { by, x: p.x, y: p.y - CHEST, hearts: p.hearts });
+      if (p.hearts <= 0) { this.over = true; this.killer = by; p.knocked = 0; p.vy = -760; p.vx = -p.dir * 120; this.freeze = 0.25; this.emit('over', { by }); }
+    }
+
+    /* ---------------- Sebastian */
+    boss(dt) {
+      const s = this.s, p = this.p, lo = this.L + 78, hi = this.R - 78; s.k += dt; s.helmet = Math.max(0, s.helmet - dt);
+      const to = (st) => { s.st = st; s.k = 0; }; const walk = (v) => { s.x = clamp(s.x + v * dt, lo, hi); };
+      s.face += clamp((s.dir < 0 ? 1 : -1) - s.face, -dt * 11, dt * 11); s.moving = false;
+      const home = () => { s.drop += (0 - s.drop) * Math.min(1, dt * 12); };
+      if (this.over) { if (s.st !== 'smug') to('smug'); home(); return; }
+      switch (s.st) {
+        case 'pace': // left to right, right to left
+          home(); s.moving = true; walk(s.dir * this.T('pace')); if (s.x <= lo + 1) s.dir = 1; else if (s.x >= hi - 1) s.dir = -1;
+          s.gap -= dt; if (s.gap <= 0) { to('stalk'); } break;
+        case 'stalk': { // sidle up to somewhere near him
+          const dx = p.x - s.x; s.moving = true; home(); s.dir = dx < 0 ? -1 : 1; walk(Math.sign(dx) * this.T('pace') * 1.45);
+          if (Math.abs(dx) < 170 || s.k > 1.5) { const n = 2 + ((this.rand() * 2.99) | 0); s.looks = []; let a = this.rand() < 0.5 ? -1 : 1; for (let i = 0; i < n; i++) { s.looks.push(a); a = -a; } s.li = -1; to('psych'); }
+          break; }
+        case 'psych': { // look left... look right... which way will he go?
+          home(); const g = this.T('glance'), i = Math.floor(s.k / g);
+          if (i !== s.li && i < s.looks.length) { s.li = i; s.look = s.looks[i]; this.emit('glance', { dir: s.look }); }
+          walk(s.look * 46); if (i >= s.looks.length) { s.look = 0; to('windup'); s.tx = p.x; this.emit('growl', { x: s.x }); } break; }
+        case 'windup': { // eyes narrow, he slides into place, and locks on
+          const T = this.T('windup'), u = s.k / T; if (u < 0.45) s.tx = clamp(p.x + p.vx * 0.1, lo - 40, hi + 40); s.drop += (-0.16 - s.drop) * Math.min(1, dt * 10);
+          const dx = s.tx - s.x; if (Math.abs(dx) > 8) { s.dir = dx < 0 ? -1 : 1; s.moving = true; } s.x += dx * Math.min(1, dt * (6 + u * 12)); s.locked = u >= 0.45; if (u >= 1) { s.x = lerp(s.x, s.tx, 0.8); to('lunge'); this.emit('lunge', { x: s.x }); } break; }
+        case 'lunge':
+          s.drop = lerp(-0.16, 1, Math.pow(clamp(s.k / TUNE.lunge, 0, 1), 1.6)); if (s.k >= TUNE.lunge) {
+            to('stuck'); s.drop = 1; s.bites++; this.emit('chomp', { x: s.x }); if (Math.abs(p.x - s.x) < this.T('biteHalf') + 16 && p.y > 330 && p.inv <= 0 && !p.knocked) { p.vy = -520; p.vx = (p.x < s.x ? -1 : 1) * 420; p.on = false; this.freeze = 0.1; this.hurt('sebastian'); }
+          } break;
+        case 'stuck': s.drop = 1; if (s.k > TUNE.stuck) to('rise'); break;
+        case 'rise': s.drop = lerp(1, 0.08, clamp(s.k / TUNE.rise, 0, 1)); if (s.k > TUNE.rise) { if (this.rand() < this.T('doubleBite') && s.combo !== true) { s.combo = true; to('windup'); s.tx = p.x; this.emit('growl', { x: s.x }); } else { s.combo = false; to('smug'); this.emit('smug', { x: s.x }); } } break;
+        case 'smug': // smile, lick his lips, pant
+          s.drop += (0.12 - s.drop) * Math.min(1, dt * 8); if (s.k > this.T('smug')) { to('pace'); s.gap = this.T('biteGap') * (0.7 + this.rand() * 0.6); } break;
+        case 'dizzy': s.drop += (0.2 - s.drop) * Math.min(1, dt * 6); s.combo = false; if (s.k > TUNE.dizzy) { to('pace'); s.gap = 1.1; s.helmet = this.T('helmet'); this.emit('helmet', { x: s.x }); } break;
+      }
+    }
+
+    /* ---------------- Cookie (left) and Peanut (right) */
+    guests(dt) {
+      if (!this.over && this.t >= this.nextCookie) { this.nextCookie += TUNE.cookieEvery; this.cookie = { st: 'in', k: 0, show: 0, y: lerp(180, 520, this.rand()), side: -1, x: 0 }; this.emit('cookie', { y: this.cookie.y }); }
+      if (!this.over && this.t >= this.nextPeanut) { this.nextPeanut += TUNE.peanutEvery; this.peanut = { st: 'in', k: 0, show: 0, y: lerp(205, 262, this.rand()), side: 1, x: 0 }; this.emit('peanut', { y: this.peanut.y }); }
+      const run = (g, who, tm) => {
+        g.k += dt; const to = (st) => { g.st = st; g.k = 0; this.emit(who + '-' + st, { x: g.x, y: g.y }); };
+        g.show = clamp(g.show + (g.st === 'out' ? -dt * 3 : dt * 3.2), 0, 1); const e = 1 - Math.pow(1 - g.show, 3);
+        g.x = g.side < 0 ? lerp(-150, this.L + 92, e) : lerp(this.W + 170, this.R - 112, e);
+        if (g.st === 'in' && g.k > tm[0]) to('inhale'); else if (g.st === 'inhale' && g.k > tm[1]) { to('blow'); this.fire(who, g); } else if (g.st === 'blow' && g.k > tm[2]) to('out'); else if (g.st === 'dizzy' && g.k > 1.1) to('out');
+        return g.st === 'out' && g.show <= 0;
+      };
+      const q = lerp(1, 0.66, this.d);
+      if (this.cookie && run(this.cookie, 'cookie', [0.75 * q, 0.85 * q, 0.8])) this.cookie = null;
+      if (this.peanut && run(this.peanut, 'peanut', [0.7 * q, 1.05 * q, 1.9])) { this.peanut = null; this.shuffleAt = this.t + 0.8; }
+    }
+    fire(who, g) {
+      const p = this.p;
+      if (who === 'cookie') { const v = this.T('ballSpeed'); this.balls.push({ x: g.x + 70, y: g.y + 34, vx: v * (0.9 + this.rand() * 0.25), vy: lerp(-420, 60, clamp((520 - g.y) / 340, 0, 1) * this.rand()), r: 16, left: Math.round(this.T('ballBounces')), sq: 0, a: 0, k: 0, safe: 0 }); }
+      else { const n = 16; this.barks.push({ x: g.x - 80, y: clamp(p.y - 74, 360, 456), half: TUNE.barkHalf, v: this.T('barkSpeed'), blocked: new Array(n).fill(0), n, seen: new Set(), k: 0 }); }
+    }
+    shots(dt) {
+      const p = this.p;
+      this.balls = this.balls.filter((b) => {
+        b.k += dt; b.r = Math.min(TUNE.ballSize, b.r + dt * 90); b.vy += TUNE.ballGravity * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.a += (b.vx / b.r) * dt * 0.6; b.sq *= Math.exp(-dt * 9); b.safe = Math.max(0, b.safe - dt);
+        const hop = this.T('ballBounce'), touch = (nx) => { b.left--; b.sq = 1; b.side = nx; this.emit('bounce', { x: b.x, y: b.y }); };
+        if (b.y > GROUND - b.r && b.vy > 0) { b.y = GROUND - b.r; b.vy = -hop * (0.86 + this.rand() * 0.2); touch(0); }
+        for (const q of this.props) if (q.cover && q.up <= 0) { // bounces off the props too
+          const l = q.x - q.cover / 2, rr = q.x + q.cover / 2, t = GROUND - q.h, cx = clamp(b.x, l, rr), cy = clamp(b.y, t, GROUND), dx = b.x - cx, dy = b.y - cy, D = Math.hypot(dx, dy); if (D >= b.r) continue;
+          if (Math.abs(dy) > Math.abs(dx) || (cx > l && cx < rr)) { if (b.vy > 0) { b.y = t - b.r; b.vy = -hop * 0.8; touch(0); q.wob = 0.7; } } else if (dx * b.vx < 0) { b.x = dx < 0 ? l - b.r : rr + b.r; b.vx *= -0.94; touch(1); q.wob = 1; }
+        }
+        if (b.x > this.R + 20 && b.vx > 0) { b.vx *= -0.9; touch(1); } if (b.x < this.L - 20 && b.vx < 0) { b.vx *= -0.9; touch(1); }
+        if (b.left <= 0) { this.emit('ball-pop', { x: b.x, y: b.y }); return false; }
+        if (b.batted) { // on its way back to a dog
+          const s = this.s, close = (x, y, r) => Math.hypot(b.x - x, b.y - y) < r + b.r;
+          if (s.st !== 'dizzy' && !this.over && close(s.x, this.headY(), 104)) { this.emit('ball-pop', { x: b.x, y: b.y }); if (s.helmet > 0) this.emit('clang', { x: b.x, y: b.y }); else { s.st = 'dizzy'; s.k = 0; this.bonk('sebastian', s.x, this.headY() - 30); } return false; }
+          for (const who of ['cookie', 'peanut']) { const g = this[who]; if (g && g.st !== 'dizzy' && g.st !== 'out' && close(g.x, g.y, 88)) { g.st = 'dizzy'; g.k = 0; this.emit('ball-pop', { x: b.x, y: b.y }); this.bonk(who, g.x, g.y); return false; } }
+        }
+        const cx = clamp(b.x, p.x - 20, p.x + 20), cy = clamp(b.y, p.y - TALL, p.y - 6);
+        if (!this.over && !b.safe && p.inv <= 0 && !p.knocked && Math.hypot(b.x - cx, b.y - cy) < b.r * 0.82) { this.emit('poison', { x: p.x, y: p.y - 90 }); p.sick = TUNE.sickFor; this.freeze = 0.08; this.hurt('cookie'); return false; }
+        return true;
+      });
+      this.barks = this.barks.filter((b) => {
+        const was = b.x, n = b.blocked.length, sl = (b.half * 2) / n; b.k += dt; b.x -= b.v * dt; const moved = was - b.x;
+        for (let i = 0; i < n; i++) b.blocked[i] = Math.max(0, b.blocked[i] - moved);
+        for (const q of this.props) if (q.cover && q.up <= 0 && !b.seen.has(q) && b.x <= q.x + q.cover / 2) { b.seen.add(q); q.wob = 1.6; this.emit('bark-block', { x: q.x + q.cover / 2, y: GROUND - q.h / 2 }); for (let i = 0; i < n; i++) if (b.y - b.half + (i + 0.5) * sl > GROUND - q.h) b.blocked[i] = q.cover + TUNE.barkShadow; }
+        if (!this.over && was >= p.x && b.x < p.x && p.inv <= 0 && !p.knocked) {
+          let open = 0; const top = p.y - TALL + 6, bot = p.y - 6; for (let i = 0; i < n; i++) if (b.blocked[i] <= 0) { const a = b.y - b.half + i * sl; open += Math.max(0, Math.min(bot, a + sl) - Math.max(top, a)); }
+          if (open / (bot - top) > 0.2) { p.knocked = 1; p.vx = -1750; p.vy = -330; p.on = false; p.swing = 0; p.coast = 0; this.freeze = 0.1; this.emit('barked', { x: p.x, y: p.y - CHEST }); }
+        }
+        return b.x > -260;
+      });
+    }
+    /* ---------------- the furniture gets rearranged after every bark */
+    park(dt) {
+      if (this.t > this.shuffleAt && !this.over) { this.shuffleAt = 1e9; let n; do { n = (this.rand() * LAYOUTS.length) | 0; } while (n === this.layout); this.emit('shuffle', { props: this.props.map((q) => ({ x: q.x, h: q.h })) }); this.layout = n; this.props = this.make(n); }
+      for (const q of this.props) { q.wob = Math.max(0, q.wob - dt * 2.4); if (q.up > 0) { q.v += 3000 * dt; q.up -= q.v * dt; if (q.up <= 0) { q.up = 0; q.wob = 1.2; this.emit('prop', { x: q.x, w: q.w }); } } }
+    }
+  }
+  const api = { World, TUNE, GROUND, H, BIG };
+  if (typeof module !== 'undefined') module.exports = api; else { root.T3 = root.T3 || {}; Object.assign(root.T3, api); }
+})(typeof window !== 'undefined' ? window : globalThis);
