@@ -66,19 +66,27 @@
   const Online = T3.Online; let mine = -1, mineKey = null, everyone = false, pending = null, name = '';
   const board = () => { const b = store.get('scores', null); return Array.isArray(b) && b.length ? b : HOUSE.slice(); };
   const clock = (t) => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0'), fmt = (n) => Math.round(n).toLocaleString('en-US');
-  function fillTable(b, hi) { $('table').replaceChildren(...Array.from({ length: 10 }, (_, i) => { const r = b[i], li = document.createElement('li'); [i + 1, r ? r.n : '-', r ? fmt(r.s) : '', r ? clock(r.t) : ''].forEach((v, k) => { const e = document.createElement(k === 3 ? 'small' : 'span'); e.textContent = v; li.append(e); }); if (i === hi) li.className = 'me'; return li; })); }
+  function fillTable(b, hi) { $('table').replaceChildren(...Array.from({ length: 10 }, (_, i) => { const r = b[i], li = document.createElement('li'); [i + 1, r ? r.n : '-', r ? fmt(r.s) : '', r ? T3.titleFor(r.s).name : ''].forEach((v, k) => { const e = document.createElement(k === 3 ? 'small' : 'span'); e.textContent = v; li.append(e); }); if (i === hi) li.className = 'me'; return li; })); for (const e of document.querySelectorAll('#table li > :nth-child(2)')) if (e.scrollWidth > e.clientWidth) e.style.fontSize = (e.clientWidth / e.scrollWidth) * 0.97 + 'em'; } // a very wide name is squeezed to fit
   const QUIPS = {
     sebastian: ['Mmm. Oaky, with a hint of splinter.', 'I only wanted a nibble. Of all of you.', 'Best stick I ever fetched.', 'You looked left. I bit right.'],
     cookie: ['I had fish for breakfast. And lunch.', 'Was it the tuna? It was the tuna.', 'I only wanted to say hi.', 'Toothbrush? I ate it.'],
     peanut: ['Sorry! Was that my inside voice?', 'I said WOOF. You said goodbye.', 'I saw a leaf. I had to tell everyone.', 'That one was just a warm-up.'],
   };
+  function verdict(s) { // the bone with your title on it
+    const q = T3.titleFor(s), next = T3.TITLES[q.i + 1]; $('titleLine').textContent = q.line; $('bone').setAttribute('aria-label', 'Your title: ' + q.name); $('nextBox').hidden = !next; if (next) $('rNext').textContent = fmt(next.from);
+    pic($('bone'), 560, 104, (c) => {
+      const text = q.name.toUpperCase(); c.translate(280, 52); c.font = '50px Ranchers, serif'; const L = Math.min(238, c.measureText(text).width / 2 + 30), knobs = [[-L, -20], [-L, 20], [L, -20], [L, 20]];
+      const shape = (grow) => { c.beginPath(); c.rect(-L, -30 - grow, L * 2, 60 + grow * 2); for (const [x, y] of knobs) { c.moveTo(x + 24 + grow, y); c.arc(x, y, 24 + grow, 0, 7); } c.fill(); };
+      c.fillStyle = T3.INK; shape(7); c.fillStyle = q.col; shape(0); c.globalAlpha = 0.45; c.fillStyle = '#fff'; c.beginPath(); c.roundRect ? c.roundRect(-L + 16, -25, L * 2 - 32, 8, 4) : c.rect(-L + 16, -25, L * 2 - 32, 8); c.fill(); c.globalAlpha = 1; T3.Fx.lettering(c, text, 50, '#fffaf0');
+    });
+  }
   function gameOver() {
     const w = world, k = w.killer, b = board(), s = w.score; $('overTitle').textContent = { sebastian: 'Chomped!', cookie: 'Out cold from the smell!', peanut: 'Barked right out of the park!' }[k]; const q = QUIPS[k]; $('quip').textContent = '“' + q[(Math.random() * q.length) | 0] + '”';
-    $('rScore').textContent = fmt(s); $('rTime').textContent = clock(w.t); $('rBonks').textContent = w.bonks.sebastian + w.bonks.cookie + w.bonks.peanut; portrait(k); mine = -1; const at = b.findIndex((r) => s > r.s), rank = at < 0 ? b.length : at; A.sick(false);
+    $('rScore').textContent = fmt(s); $('rTime').textContent = clock(w.t); $('rBonks').textContent = w.bonks.sebastian + w.bonks.cookie + w.bonks.peanut; portrait(k); verdict(s); mine = -1; const at = b.findIndex((r) => s > r.s), rank = at < 0 ? b.length : at; A.sick(false);
     if (s > 0 && (rank < 10 || Online.beats(s))) { pending = { s, t: w.t, rank }; $('entryNote').textContent = ''; name = store.get('name', ''); if (typeof name !== 'string') name = ''; slots(); show('entry'); A.play('win'); view.stars(W / 2, 300, 16, 520); } else { show('over'); }
   }
   // two lists: everyone's top ten (when the shared leaderboard is set up) and the ones on this device
-  function openScores(all, back) { $('tabs').hidden = !Online.on; $('scoresOk').onclick = () => { A.play('click'); back(); }; tab(all); show('scores'); }
+  function openScores(all, back) { $('tabs').hidden = !Online.on; $('scoresOk').onclick = () => { A.play('click'); back(); }; show('scores'); tab(all); }
   function tab(all, note) {
     everyone = all; $('tabAll').setAttribute('aria-pressed', all); $('tabMine').setAttribute('aria-pressed', !all); const say = (t) => { $('boardNote').textContent = t || ''; }, draw = () => fillTable(Online.top || [], (Online.top || []).findIndex((r) => r.key === mineKey));
     if (!all) { fillTable(board(), mine); say(note); return; }
@@ -136,6 +144,7 @@
       case 'over': A.music(null, { fade: 0.05 }); A.play('lose', { delay: 0.35 }); break;
     }
   }
+  view.onTitle = () => A.play('heart', { gain: 0.55, rate: 1.25 });
   view.onCough = (hard) => { const n = 'cough' + (1 + ((Math.random() * 3) | 0)); A.play(n, { gain: hard ? 1 : 0.7, pan: (world.p.x / world.W) * 1.2 - 0.6 }); if (hard) A.play('cough' + (1 + ((Math.random() * 3) | 0)), { gain: 0.8, delay: 0.24, rate: 1.06 }); };
 
   /* ---------------------------------------------------------------- the loop */

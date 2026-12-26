@@ -1,7 +1,8 @@
 /* Plays the game with simple bots, without a browser: node test/bots.js
    Checks the rules hold and shows how long different kinds of player last. */
 const { World, TUNE, GROUND, ZOOM } = require('../js/world.js');
-const assert = require('assert');
+const assert = require('assert'), { TITLES, titleFor } = require('../js/titles.js');
+TITLES.forEach((q, i) => { assert(q.name.length < 17 && q.line, q.name); if (i) assert([500, 1000].includes(q.from - TITLES[i - 1].from), 'uneven step at ' + q.name); assert.equal(titleFor(q.from), q); if (i) assert.equal(titleFor(q.from - 1), TITLES[i - 1]); });
 function rng(a) { return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 const DT = 1 / 120;
 

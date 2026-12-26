@@ -4,7 +4,7 @@
   const SEB_Y = 578, SIZE = 170 / 400;
 
   class View {
-    constructor(canvas) { this.cv = canvas; this.c = canvas.getContext('2d', { alpha: false }); this.bits = []; this.t = 0; this.shake = 0; this.quake = 0; this.tox = 0; this.haze = 0; this.crack = 0; this.yaw = 0; this.lx = 0; this.ly = 0; this.cheer = 0; this.cough = 0; this.coughT = 0; this.banner = null; this.iris = 1; this.irisTo = 1; this.beat = [0, 0, 0]; this.pop = 0; this.par = 0; this.helmet = 0; this.hud = false; this.title = 0; this.ins = { l: 0, r: 0, t: 0 }; this.cam = this.act = null; this.pups = []; this.rise = this.shade = 0; this.seen = {}; }
+    constructor(canvas) { this.cv = canvas; this.c = canvas.getContext('2d', { alpha: false }); this.bits = []; this.t = 0; this.shake = 0; this.quake = 0; this.tox = 0; this.haze = 0; this.crack = 0; this.yaw = 0; this.lx = 0; this.ly = 0; this.cheer = 0; this.cough = 0; this.coughT = 0; this.banner = null; this.iris = 1; this.irisTo = 1; this.beat = [0, 0, 0]; this.pop = 0; this.par = 0; this.helmet = 0; this.hud = false; this.title = 0; this.ins = { l: 0, r: 0, t: 0 }; this.cam = this.act = null; this.pups = []; this.rank = 0; this.rankK = 9; this.rise = this.shade = 0; this.seen = {}; }
     size(W, S, ins) { // W: the screen. WW: the park, which is wider
       this.W = W; this.WW = W / ZOOM; this.S = S; this.ins = ins; this.cv.width = Math.round(W * S); this.cv.height = Math.round(H * S);
       if (this.key !== W + '/' + S.toFixed(3)) { this.key = W + '/' + S.toFixed(3); this.L = T3.Scene.build(this.WW, S * ZOOM, TOP, BOT); if (!T3.scale || Math.abs(T3.scale / S - 1) > 0.12) T3.bakeAll(S); }
@@ -62,6 +62,7 @@
       const ck = this.hud && w.cookie; this.haze += (((ck && ck.st !== 'out' && ck.st !== 'dizzy') || (this.hud && w.balls.length) ? (ck && ck.st === 'inhale' ? 1 : 0.7) : 0) - this.haze) * k(2.4);
       this.cough = Math.max(0, this.cough - dt); if (sick) { this.coughT -= dt; } else if (this.coughT > 0 && this.coughT < 5) this.coughT -= dt; if (this.coughT <= 0 && this.coughT > -5 && (sick || this.haze > 0.3)) { this.cough = 0.34; this.coughT = sick ? 0.95 + Math.random() * 0.7 : -9; this.onCough && this.onCough(sick); for (let i = 0; i < 3; i++) this.add({ kind: 'puff', x: p.x + p.dir * 34, y: p.y - 92, vx: p.dir * (90 + Math.random() * 120), vy: -30 + Math.random() * 40, life: 0.45, s: 9 + Math.random() * 8, col: '#a5cc3c' }); }
       if (!sick && this.coughT <= -5) this.coughT = 9;
+      if (this.hud) { const q = T3.titleFor(w.score).i; if (w.t < 1) { this.rank = 0; this.rankK = 9; } else if (q > this.rank) { this.rank = q; this.rankK = 0; this.onTitle && this.onTitle(); } this.rankK += dt; } // a new title: it takes the clock's place for a moment
       if (this.banner) { this.banner.k += dt; if (this.banner.k > this.banner.life) this.banner = null; }
       this.yaw += ((s.st === 'psych' ? s.look : clamp((p.x - s.x) / 500, -0.6, 0.6)) - this.yaw) * k(16);
       this.par += (clamp((p.x / this.WW - 0.5) * -34, -17, 17) - this.par) * k(3);
@@ -240,7 +241,7 @@
       c.font = '26px Ranchers, serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineWidth = 6; c.strokeStyle = INK; c.strokeText(w.meter + '%', mx + mw / 2, my + 2); c.fillStyle = '#fffaf0'; c.fillText(w.meter + '%', mx + mw / 2, my + 2);
       if (p.sick > 0) { c.save(); c.translate(x0 + 268, y0 + 36); c.rotate(Math.sin(t * 6) * 0.12); c.scale(0.86, 0.86); Fx.poop(c, f); c.restore(); c.lineWidth = 7; c.strokeStyle = '#25380f'; c.beginPath(); c.arc(x0 + 268, y0 + 34, 43, 0, 7); c.stroke(); c.lineWidth = 5; c.strokeStyle = '#c9ea4e'; c.beginPath(); c.arc(x0 + 268, y0 + 34, 43, -1.57, -1.57 + 6.283 * p.sick / TUNE.sickFor); c.stroke(); }
       // score and clock, top middle
-      c.save(); c.translate(this.W / 2, y0 + 26); Fx.lettering(c, w.score.toLocaleString('en-US'), 62, '#fff3cf'); c.translate(0, 46); const m = Math.floor(w.t / 60), sec = Math.floor(w.t % 60); Fx.lettering(c, m + ':' + String(sec).padStart(2, '0'), 32, '#ffce54'); c.restore();
+      c.save(); c.translate(this.W / 2, y0 + 26); Fx.lettering(c, w.score.toLocaleString('en-US'), 62, '#fff3cf'); c.translate(0, 46); const m = Math.floor(w.t / 60), sec = Math.floor(w.t % 60); if (this.rankK < 2.4) { const q = T3.TITLES[this.rank], z = ease.back(Math.min(1, this.rankK / 0.25)); c.translate(0, 6); c.scale(z, z); Fx.lettering(c, q.name.toUpperCase() + '!', 42, q.col); } else Fx.lettering(c, m + ':' + String(sec).padStart(2, '0'), 32, '#ffce54'); c.restore();
     }
     sign(c, t) {
       const b = this.banner, inn = ease.back(b.k / 0.28), out = ease.in((b.k - b.life + 0.25) / 0.25), y = this.ins.t + 172, side = b.side, x = this.W / 2; c.save(); c.translate(x, y); c.scale(inn * (1 - out), inn * (1 - out)); c.rotate(Math.sin(t * 22) * 0.012 + side * 0.012); if (b.side > 0 && !T3.calm) c.translate(Math.sin(t * 60) * 5, 0);

@@ -85,7 +85,8 @@
       <div class="result">
         <h2 id="overTitle">Knocked out!</h2>
         <blockquote id="quip"></blockquote>
-        <dl><div><dt>Score</dt><dd id="rScore">0</dd></div><div><dt>Time</dt><dd id="rTime">0:00</dd></div><div><dt>Bonks</dt><dd id="rBonks">0</dd></div></dl>
+        <div class="title"><canvas id="bone" role="img" width="560" height="104"></canvas><p id="titleLine"></p></div>
+        <dl><div><dt>Score</dt><dd id="rScore">0</dd></div><div><dt>Time</dt><dd id="rTime">0:00</dd></div><div><dt>Bonks</dt><dd id="rBonks">0</dd></div><div id="nextBox"><dt>Next title at</dt><dd id="rNext">500</dd></div></dl>
         <div id="after" class="row"><button id="againBtn" class="btn green glow" type="button">Again!</button><button id="overScores" class="btn paper" type="button">High scores</button><button id="overHome" class="btn paper" type="button">Home</button></div>
       </div>
     </div>
@@ -103,6 +104,7 @@
 
 <script src="js/ink.js"></script>
 <script src="js/world.js"></script>
+<script src="js/titles.js"></script>
 <script src="js/scene.js"></script>
 <script src="js/art-sebastian.js"></script>
 <script src="js/art-ttt.js"></script>

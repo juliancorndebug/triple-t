@@ -45,6 +45,7 @@ Every number that matters (running speed, how much warning a bite gives, how oft
 |---|---|
 | `js/world.js` | The rules of the game |
 | `js/game.js` | Screens, controls and high scores |
+| `js/titles.js` | The titles you earn, from Chew Toy to Dog Park Legend |
 | `js/render.js`, `js/scene.js` | Drawing the park, the warnings and the effects |
 | `js/art-*.js`, `js/ink.js` | The characters and the hand-inked look |
 | `js/intro.js` | The short film before each round |
